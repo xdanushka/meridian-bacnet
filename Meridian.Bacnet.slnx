@@ -11,6 +11,7 @@
     <Project Path="tests/Bacnet.Core.Tests/Bacnet.Core.Tests.csproj" />
     <Project Path="tests/Bacnet.Client.Tests/Bacnet.Client.Tests.csproj" />
     <Project Path="tests/Bacnet.IO.Tests/Bacnet.IO.Tests.csproj" />
+    <Project Path="tests/Bacnet.Net.IP.Tests/Bacnet.Net.IP.Tests.csproj" />
     <Project Path="tests/Bacnet.Net.Mstp.Tests/Bacnet.Net.Mstp.Tests.csproj" />
     <Project Path="tests/Bacnet.Net.SC.Tests/Bacnet.Net.SC.Tests.csproj" />
   </Folder>

@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Threading.Channels;
 using Bacnet.Core;
 using Microsoft.Extensions.Logging;
@@ -11,7 +12,7 @@ namespace Bacnet.Net.Mstp;
 /// Outgoing NPDUs wait for the token; the frame type (expecting reply or not) follows the NPDU's
 /// expecting-reply bit. Received messages are raised on a dispatcher task, never on the timing thread.
 /// </summary>
-public sealed class BacnetMstpDataLink : IBacnetDataLink
+public sealed class BacnetMstpDataLink : IBacnetDataLink, IAsyncDisposable
 {
     public const string DefaultName = "BACnet/MSTP";
 
@@ -146,12 +147,20 @@ public sealed class BacnetMstpDataLink : IBacnetDataLink
     public Task BroadcastAsync(ReadOnlyMemory<byte> payload, CancellationToken cancellationToken = default) =>
         Enqueue(MstpConstants.Broadcast, payload);
 
-    public void Dispose()
+    /// <summary>Stops the link and releases it.</summary>
+    public async ValueTask DisposeAsync()
     {
-        StopAsync().GetAwaiter().GetResult();
+        if (Interlocked.Exchange(ref _disposeState, 1) != 0)
+        {
+            return;
+        }
+        await StopAsync().ConfigureAwait(false);
         _port.Node.DataReceived -= OnDataReceived;
         _port.Dispose();
     }
+    private int _disposeState;
+    /// <summary>Starts stopping the link and returns at once (S8: does not block); use <see cref="DisposeAsync"/> to wait.</summary>
+    public void Dispose() => _ = DisposeAsync().AsTask();
 
     private Task Enqueue(byte mac, ReadOnlyMemory<byte> payload)
     {
