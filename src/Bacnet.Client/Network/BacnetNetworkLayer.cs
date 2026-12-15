@@ -36,6 +36,7 @@ public sealed class BacnetNetworkLayer : IAsyncDisposable, IDisposable
     private readonly ConcurrentDictionary<BacnetAddress, string> _peerPorts = new();
     private readonly ConcurrentDictionary<ushort, BacnetVirtualNetwork> _virtualNetworks = new();
     private readonly ConcurrentDictionary<ushort, TaskCompletionSource<BacnetRoute>> _routeSearches = new();
+    private IBacnetFrameObserver[] _observers = Array.Empty<IBacnetFrameObserver>();
     private bool _disposed;
 
     /// <summary>Creates a network layer without ports; add them with <see cref="AddPort"/>.</summary>
@@ -67,6 +68,25 @@ public sealed class BacnetNetworkLayer : IAsyncDisposable, IDisposable
 
     /// <summary>The virtual networks hosted behind this node.</summary>
     public IReadOnlyCollection<ushort> VirtualNetworks => _virtualNetworks.Keys.ToArray();
+
+    /// <summary>Adds an observer that sees every frame sent and received on every port.</summary>
+    public void AddObserver(IBacnetFrameObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+        lock (_gate)
+        {
+            _observers = _observers.Append(observer).ToArray();
+        }
+    }
+
+    /// <summary>Removes an observer.</summary>
+    public void RemoveObserver(IBacnetFrameObserver observer)
+    {
+        lock (_gate)
+        {
+            _observers = _observers.Where(o => o != observer).ToArray();
+        }
+    }
 
     /// <summary>Finds a port by its data link name.</summary>
     public IBacnetDataLink? GetPort(string name) => FindPort(name)?.Link;
@@ -228,7 +248,7 @@ public sealed class BacnetNetworkLayer : IAsyncDisposable, IDisposable
             }
             var mac = LocalMac(destination);
             var port = ResolvePortFor(mac, net == 0 ? options.Port : options.Port ?? PortOfNetwork(net));
-            await port.Link.SendAsync(mac, local, cancellationToken).ConfigureAwait(false);
+            await SendOnPortAsync(port, mac, local, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -268,7 +288,7 @@ public sealed class BacnetNetworkLayer : IAsyncDisposable, IDisposable
         }
         var routed = Encode(new BacnetNpdu(false, expectingReply, options.Priority, destination: destination, source: source, hopCount: DefaultHopCount), apdu.Span);
         var routerPort = FindPort(portName) ?? throw new BacnetNoRouteException(net);
-        await routerPort.Link.SendAsync(nextHop, routed, cancellationToken).ConfigureAwait(false);
+        await SendOnPortAsync(routerPort, nextHop, routed, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -312,6 +332,7 @@ public sealed class BacnetNetworkLayer : IAsyncDisposable, IDisposable
                 return;
             }
             var linkSource = LocalMac(e.SourceAddress);
+            Observe(BacnetFrameDirection.Received, port.Name, linkSource, e.Payload);
             var body = e.Payload.Slice(consumed).ToArray();
 
             BacnetAddress source;
@@ -517,14 +538,14 @@ public sealed class BacnetNetworkLayer : IAsyncDisposable, IDisposable
         if (portName != null)
         {
             var port = FindPort(portName) ?? throw new ArgumentException($"Unknown port '{portName}'.");
-            await port.Link.BroadcastAsync(frame, cancellationToken).ConfigureAwait(false);
+            await BroadcastOnPortAsync(port, frame, cancellationToken).ConfigureAwait(false);
             return;
         }
         foreach (var port in _ports.Where(p => p.Link.IsConnected))
         {
             try
             {
-                await port.Link.BroadcastAsync(frame, cancellationToken).ConfigureAwait(false);
+                await BroadcastOnPortAsync(port, frame, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -537,6 +558,33 @@ public sealed class BacnetNetworkLayer : IAsyncDisposable, IDisposable
     {
         var npdu = new BacnetNpdu(isNetworkMessage: true, expectingReply: false, priority: 0, networkMessageType: (byte)type);
         return BroadcastAsync(Encode(npdu, data), port, cancellationToken);
+    }
+
+    private Task SendOnPortAsync(Port port, BacnetAddress mac, byte[] frame, CancellationToken cancellationToken)
+    {
+        Observe(BacnetFrameDirection.Sent, port.Name, mac, frame);
+        return port.Link.SendAsync(mac, frame, cancellationToken);
+    }
+
+    private Task BroadcastOnPortAsync(Port port, byte[] frame, CancellationToken cancellationToken)
+    {
+        Observe(BacnetFrameDirection.Sent, port.Name, BacnetAddress.CreateBroadcast(0xFFFF), frame);
+        return port.Link.BroadcastAsync(frame, cancellationToken);
+    }
+
+    private void Observe(BacnetFrameDirection direction, string port, BacnetAddress peer, ReadOnlyMemory<byte> frame)
+    {
+        foreach (var observer in _observers)
+        {
+            try
+            {
+                observer.OnFrame(direction, port, peer, frame);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Frame observer failed");
+            }
+        }
     }
 
     private BacnetAddress FirstLocalAddress()

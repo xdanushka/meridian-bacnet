@@ -18,6 +18,12 @@ public interface IPropertyValueParser
 public class PropertyValueParser
 {
     public static readonly PropertyValueParser Instance = new();
+    /// <summary>
+    /// Parses the JSON (or text) form of a value for a remote device's property. <paramref name="tag"/>
+    /// is the tag of the value read from the device; it selects the parser for scalar properties.
+    /// </summary>
+    public BacnetValue ParseRemote(BacnetPropertyIdentifier propertyId, BacnetApplicationTags tag, string json) =>
+        Parse(new RemoteValueProperty(propertyId, tag, BacnetValue.Null), json);
 
     private readonly Dictionary<BacnetPropertyIdentifier, IPropertyValueParser> _propertyParsers = new();
     private readonly Dictionary<BacnetApplicationTags, IPropertyValueParser> _tagParsers = new();

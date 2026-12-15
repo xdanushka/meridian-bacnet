@@ -9,11 +9,6 @@ namespace Bacnet.IO.Codecs;
 /// Client side of the alarm and event services (Clause 13): request encoders and ACK decoders
 /// that <see cref="AlarmAndEventCodec"/> (the server side) does not provide.
 /// </summary>
-/// <remarks>
-/// The ACK decoders accept the standard encodings and also the variants written by
-/// <see cref="AlarmAndEventCodec"/> (each summary wrapped in [0], application-tagged
-/// moreEvents), so the Explorer can be tested against the simulator.
-/// </remarks>
 public static class AlarmAndEventClientCodec
 {
     /// <summary>AcknowledgeAlarm-Request (Clause 13.5.1).</summary>
@@ -35,50 +30,27 @@ public static class AlarmAndEventClientCodec
     public static bool TryEncodeGetEventInformation(ref BacnetWriter writer, BacnetConfirmedServiceRequest.GetEventInformation request) =>
         request.LastReceivedObjectIdentifier is not { } last || writer.TryWriteContextObjectId(0, last);
 
-    /// <summary>GetEventInformation-ACK (Clause 13.12.1.3).</summary>
+    /// <summary>GetEventInformation-ACK (Clause 13.12.1.3): [0] list of event summaries, [1] moreEvents.</summary>
     public static bool TryDecodeGetEventInformationAck(ref BacnetReader reader, out BacnetConfirmedServiceAck.GetEventInformation? ack)
     {
         ack = null;
         var summaries = new List<BacnetConfirmedServiceAck.GetEventInformation.EventSummary>();
         if (!reader.TryReadOpeningTag(0)) return false;
-
         while (true)
         {
             if (!reader.TryPeekTag(out var tag)) return false;
             if (tag.IsClosingTagOf(0))
             {
                 reader.TryReadTag(out _);
-                // Simulator variant: every summary in its own [0] ... [0] wrapper.
-                if (reader.TryPeekTag(out var next) && next.IsOpeningTag && next.TagNumber == 0)
-                {
-                    reader.TryReadTag(out _);
-                    continue;
-                }
-
                 break;
             }
-
             if (!TryDecodeEventSummary(ref reader, out var summary)) return false;
             summaries.Add(summary);
         }
-
-        var moreEvents = false;
-        if (reader.TryPeekTag(out var more))
-        {
-            if (more.IsContextSpecific && more.TagNumber == 1)
-            {
-                if (!reader.TryReadContextBoolean(1, out moreEvents)) return false;
-            }
-            else if (BacnetValueCodec.TryReadApplicationValue(ref reader, out var value) && value.RawValue is bool b)
-            {
-                moreEvents = b;
-            }
-        }
-
+        if (!reader.TryReadContextBoolean(1, out var moreEvents)) return false;
         ack = new BacnetConfirmedServiceAck.GetEventInformation(summaries.ToArray(), moreEvents);
         return true;
     }
-
     /// <summary>GetAlarmSummary-ACK (Clause 13.10.1.2): a list of application-tagged triples.</summary>
     public static bool TryDecodeGetAlarmSummaryAck(ref BacnetReader reader, out BacnetConfirmedServiceAck.GetAlarmSummary? ack)
     {
@@ -86,37 +58,14 @@ public static class AlarmAndEventClientCodec
         var summaries = new List<BacnetConfirmedServiceAck.GetAlarmSummary.AlarmSummary>();
         while (reader.RemainingBytes > 0)
         {
-            if (!reader.TryPeekTag(out var tag)) return false;
-            BacnetObjectId objectId;
-            uint state;
-            BacnetBitString acked;
-            if (tag.IsOpeningTag && tag.TagNumber == 0)
-            {
-                // Simulator variant: [0] { [0] object, [1] state, [2] acked transitions } [0].
-                reader.TryReadTag(out _);
-                if (!reader.TryReadContextObjectId(0, out objectId)) return false;
-                if (!reader.TryReadContextEnumerated(1, out state)) return false;
-                if (!reader.TryReadContextBitString(2, out acked)) return false;
-                if (!reader.TryReadClosingTag(0)) return false;
-            }
-            else
-            {
-                if (!BacnetValueCodec.TryReadApplicationValue(ref reader, out var id) || id.RawValue is not BacnetObjectId oid) return false;
-                if (!BacnetValueCodec.TryReadApplicationValue(ref reader, out var st)) return false;
-                if (!BacnetValueCodec.TryReadApplicationValue(ref reader, out var bits) || bits.RawValue is not BacnetBitString bs) return false;
-                objectId = oid;
-                state = Convert.ToUInt32(st.RawValue);
-                acked = bs;
-            }
-
-            summaries.Add(new BacnetConfirmedServiceAck.GetAlarmSummary.AlarmSummary(objectId, (BacnetEventState)state, ToTransitionBits(acked)));
+            if (!BacnetValueCodec.TryReadApplicationValue(ref reader, out var id) || id.RawValue is not BacnetObjectId objectId) return false;
+            if (!BacnetValueCodec.TryReadApplicationValue(ref reader, out var state)) return false;
+            if (!BacnetValueCodec.TryReadApplicationValue(ref reader, out var bits) || bits.RawValue is not BacnetBitString acked) return false;
+            summaries.Add(new BacnetConfirmedServiceAck.GetAlarmSummary.AlarmSummary(objectId, (BacnetEventState)Convert.ToUInt32(state.RawValue), ToTransitionBits(acked)));
         }
-
         ack = new BacnetConfirmedServiceAck.GetAlarmSummary(summaries.ToArray());
         return true;
-    }
-
-    private static bool TryDecodeEventSummary(ref BacnetReader reader, out BacnetConfirmedServiceAck.GetEventInformation.EventSummary summary)
+    }    private static bool TryDecodeEventSummary(ref BacnetReader reader, out BacnetConfirmedServiceAck.GetEventInformation.EventSummary summary)
     {
         summary = default;
         if (!reader.TryReadContextObjectId(0, out var objectId)) return false;

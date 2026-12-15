@@ -53,6 +53,8 @@ public class BacnetObjectDatabase
         return deviceId != default;
     }
 
+    /// <summary>The factory that creates this database's objects and says which types are supported.</summary>
+    public IBacnetObjectFactory ObjectFactory => _objectFactory;
     public BacnetObjectDatabase(IBacnetObjectFactory objectFactory)
     {
         _objectFactory = objectFactory;

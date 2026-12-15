@@ -42,7 +42,7 @@ public static class ObjectLifecycleService
             instance = specifier.ObjectIdentifier.Instance;
         }
 
-        if (!SimulatorSupportedObjectTypes.IsDynamicallyCreatable(objectType))
+        if (!database.ObjectFactory.CanCreate(objectType))
         {
             error = new BacnetError(BacnetErrorClass.Object, BacnetErrorCode.UnsupportedObjectType);
             return false;

@@ -46,21 +46,20 @@ public sealed class RoutedRig : IAsyncDisposable
         await Router.StartAsync();
     }
 
+    public List<BacnetLocalDevice> Devices { get; } = new();
+
     private void AddDevice(uint instance, byte mac)
     {
-        var database = new BacnetObjectDatabase(new BacnetObjectFactory());
-        var deviceId = new BacnetObjectId(BacnetObjectType.Device, instance);
-        database.AddOrUpdateObject(deviceId, $"Device {instance}");
-        database.AddOrUpdateObject(new BacnetObjectId(BacnetObjectType.AnalogOutput, 1), "AO-1");
-        var handler = new DeviceDatabaseHandler(NullLogger.Instance, database, deviceId);
-        IBacnetSender? sender = null;
-        sender = Hosted.AddStation([mac], d => handler.HandleIncomingMessageAsync(sender!, d.Source, d.PduType, d.Apdu));
-        handler.RegisterSender(sender);
+        var device = new BacnetLocalDevice(instance);
+        device.Database.AddOrUpdateObject(new BacnetObjectId(BacnetObjectType.AnalogOutput, 1), "AO-1");
+        device.Attach(Hosted, [mac]);
+        device.Start();
+        Devices.Add(device);
     }
-
     public async ValueTask DisposeAsync()
     {
         await Client.DisposeAsync();
+        foreach (var device in Devices) await device.DisposeAsync();
         Hosted.Dispose();
         await Router.DisposeAsync();
     }

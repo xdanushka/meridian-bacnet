@@ -365,7 +365,7 @@ public static class BacnetConfigManager
                     continue;
                 }
 
-                if (!SimulatorSupportedObjectTypes.IsSupported(objType))
+                if (!database.ObjectFactory.IsSupported(objType))
                 {
                     continue;
                 }
