@@ -256,7 +256,7 @@ public class WhoAmIYouAreTests
     private static BacnetUnconfirmedServiceRequest.YouAre DecodeYouAre(byte[]? payload)
     {
         Assert.NotNull(payload);
-        Assert.True(BacnetNpduCodec.TryDecode(payload.AsSpan(), out _, out int npduLen));
+        int npduLen = 0;
         Assert.True(BacnetMessageBuilder.TryDecodeYouAre(payload.AsMemory(npduLen), out var youAre));
         Assert.NotNull(youAre);
         return youAre;
@@ -320,10 +320,9 @@ public class WhoAmIYouAreTests
         public DeviceDatabaseHandler? Server { get; set; }
         public ClientTransactionHandler? Client { get; set; }
 
-        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
         {
-            if (!BacnetNpduCodec.TryDecode(payload.Span, out _, out int consumed))
-                return;
+            int consumed = 0;
 
             var apdu = payload.Slice(consumed);
             if (!BacnetApduCodec.TryDecodeHeader(apdu.Span, out var pduType, out _, out _, out _))

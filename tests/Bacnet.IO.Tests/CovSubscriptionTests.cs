@@ -26,7 +26,7 @@ public class MockSender : IBacnetSender
         LastSentPayload = null;
     }
 
-    public Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+    public Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
     {
         LastSentDestination = destination;
         LastSentPayload = payload.ToArray();
@@ -540,10 +540,9 @@ public class CovSubscriptionTests
             _remote = remote;
         }
 
-        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
         {
-            if (!BacnetNpduCodec.TryDecode(payload.Span, out _, out int npduConsumed))
-                return;
+            int npduConsumed = 0;
 
             var apdu = payload.Slice(npduConsumed);
             var pduType = (BacnetPduType)(apdu.Span[0] >> 4);
@@ -572,7 +571,7 @@ public class CovSubscriptionTests
             var ackFull = BacnetMessageBuilder.BuildWritePropertyAckPayload(
                 invokeId,
                 BacnetConfirmedServiceChoice.ConfirmedCovNotification)!;
-            BacnetNpduCodec.TryDecode(ackFull, out _, out int ackNpduConsumed);
+            int ackNpduConsumed = 0;
             var ackApdu = ackFull.AsMemory(ackNpduConsumed);
             await _handler.HandleIncomingMessageAsync(this, _remote, BacnetPduType.SimpleAck, ackApdu);
         }
@@ -580,8 +579,8 @@ public class CovSubscriptionTests
 
     private static void VerifyConfirmedCovNotification(byte[] payload, BacnetObjectId deviceId, BacnetObjectId aiId, uint expectedProcessId)
     {
-        Assert.True(BacnetNpduCodec.TryDecode(payload, out var npdu, out int npduConsumed));
-        Assert.True(npdu.ExpectingReply);
+        int npduConsumed = 0;
+        Assert.True(Bacnet.Client.Network.BacnetNetworkLayer.ExpectsReply(payload));
 
         var apdu = payload.AsMemory(npduConsumed);
         Assert.Equal(BacnetPduType.ConfirmedRequest, (BacnetPduType)(apdu.Span[0] >> 4));
@@ -612,7 +611,7 @@ public class CovSubscriptionTests
         uint expectedProcessId = 123,
         BacnetPropertyIdentifier expectedPrimaryProperty = BacnetPropertyIdentifier.PresentValue)
     {
-        Assert.True(BacnetNpduCodec.TryDecode(payload, out _, out int npduConsumed));
+        int npduConsumed = 0;
         var apdu = new ReadOnlyMemory<byte>(payload).Slice(npduConsumed);
 
         Assert.Equal(BacnetPduType.UnconfirmedRequest, (BacnetPduType)(apdu.Span[0] >> 4));

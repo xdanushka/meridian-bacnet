@@ -1,11 +1,12 @@
 using System.Collections.Concurrent;
-using System.Net;
 using Bacnet.Core;
 
 namespace Bacnet.Client;
 
 /// <summary>
-/// Represents a BACnet device, either local on the IP sub-network or routed via a gateway (e.g., MS/TP).
+/// A remote BACnet device: its final address (network 0 and the data-link MAC when it is on a
+/// directly connected network, or its network number and MAC behind a router) and what it supports.
+/// The network layer finds the router for a remote network; nothing about routing is kept here.
 /// </summary>
 public class BacnetDevice
 {
@@ -23,10 +24,10 @@ public class BacnetDevice
     public BacnetAddress Address { get; }
 
     /// <summary>
-    /// If null, the device is reached via Local Subnet Broadcast or direct IP unicast.
-    /// If set, the device resides behind a router, and network packets must be sent to this IP Endpoint.
+    /// The port (data link name) the device is reached on, when the node has several ports and the
+    /// address alone does not say which. Null lets the network layer choose.
     /// </summary>
-    public IPEndPoint? GatewayEndpoint { get; }
+    public string? Port { get; init; }
 
     public ushort VendorId { get; set; }
     public BacnetSegmentation Segmentation { get; set; }
@@ -34,11 +35,10 @@ public class BacnetDevice
 
     private readonly ConcurrentDictionary<BacnetObjectId, BacnetObject> _objects = new();
 
-    public BacnetDevice(uint instance, BacnetAddress address, IPEndPoint? gatewayEndpoint = null)
+    public BacnetDevice(uint instance, BacnetAddress address)
     {
         Instance = instance;
         Address = address;
-        GatewayEndpoint = gatewayEndpoint;
     }
 
     /// <summary>

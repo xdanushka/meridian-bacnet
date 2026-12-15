@@ -27,7 +27,8 @@ public sealed class ConfirmedNotificationTransactionManager
         BacnetAddress destination,
         byte[] payload,
         byte invokeId,
-        BacnetConfirmedServiceChoice expectedAckService)
+        BacnetConfirmedServiceChoice expectedAckService,
+        byte priority = 0)
     {
         int timeoutMs = ReadApduTimeoutMs(device);
         int maxRetries = ReadMaxRetries(device);
@@ -50,7 +51,7 @@ public sealed class ConfirmedNotificationTransactionManager
             for (int attempt = 1; attempt <= totalAttempts; attempt++)
             {
                 var ackTask = pending.BeginWaitForAckAsync(timeoutMs);
-                await sender.SendAsync(destination, payload);
+                await sender.SendAsync(destination, payload, new BacnetSendOptions { Priority = priority });
                 _logger.LogDebug(
                     "Sent confirmed notification invoke {InvokeId} to {Peer} (attempt {Attempt}/{Total})",
                     invokeId,

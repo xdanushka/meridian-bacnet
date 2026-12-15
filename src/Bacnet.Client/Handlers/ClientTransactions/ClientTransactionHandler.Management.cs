@@ -40,7 +40,7 @@ public partial class ClientTransactionHandler
             return false;
         }
 
-        await _sender.SendAsync(resolvedAddress, payload);
+        await _sender.SendAsync(resolvedAddress, payload, SendOptions(device));
 
         try
         {
@@ -86,7 +86,7 @@ public partial class ClientTransactionHandler
             return false;
         }
 
-        await _sender.SendAsync(resolvedAddress, payload);
+        await _sender.SendAsync(resolvedAddress, payload, SendOptions(device));
 
         try
         {
@@ -126,7 +126,7 @@ public partial class ClientTransactionHandler
             throw new BacnetProtocolException("Failed to encode CreateObject request");
         }
 
-        await _sender.SendAsync(resolvedAddress, payload);
+        await _sender.SendAsync(resolvedAddress, payload, SendOptions(device));
 
         try
         {
@@ -169,7 +169,7 @@ public partial class ClientTransactionHandler
             return false;
         }
 
-        await _sender.SendAsync(resolvedAddress, payload);
+        await _sender.SendAsync(resolvedAddress, payload, SendOptions(device));
 
         try
         {
@@ -206,7 +206,7 @@ public partial class ClientTransactionHandler
             return null;
         }
 
-        await _sender.SendAsync(resolvedAddress, payload);
+        await _sender.SendAsync(resolvedAddress, payload, SendOptions(device));
 
         try
         {

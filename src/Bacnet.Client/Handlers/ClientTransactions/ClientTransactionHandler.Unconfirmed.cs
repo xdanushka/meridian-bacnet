@@ -34,7 +34,7 @@ public partial class ClientTransactionHandler
         if (payload == null || payload.Length == 0)
             return;
 
-        await _sender.SendAsync(ResolveAddress(device), payload);
+        await _sender.SendAsync(ResolveAddress(device), payload, SendOptions(device));
     }
 
     public async Task WhoAmIAsync(ushort vendorId, string modelName, string serialNumber)
@@ -65,7 +65,7 @@ public partial class ClientTransactionHandler
         if (payload == null || payload.Length == 0)
             return;
 
-        await _sender.SendAsync(ResolveAddress(device), payload);
+        await _sender.SendAsync(ResolveAddress(device), payload, SendOptions(device));
     }
 
     public async Task WhoHasAsync(
@@ -86,7 +86,7 @@ public partial class ClientTransactionHandler
         if (payload == null || payload.Length == 0)
             return;
 
-        await _sender.SendAsync(device == null ? BacnetAddress.CreateBroadcast() : ResolveAddress(device), payload);
+        await _sender.SendAsync(device == null ? BacnetAddress.CreateBroadcast() : ResolveAddress(device), payload, SendOptions(device));
     }
 
     public async Task TimeSynchronizationAsync(DateTime localTime, BacnetDevice? device = null) =>
@@ -98,7 +98,7 @@ public partial class ClientTransactionHandler
         if (payload == null || payload.Length == 0)
             return;
 
-        await _sender.SendAsync(device == null ? BacnetAddress.CreateBroadcast() : ResolveAddress(device), payload);
+        await _sender.SendAsync(device == null ? BacnetAddress.CreateBroadcast() : ResolveAddress(device), payload, SendOptions(device));
     }
 
     public async Task UtcTimeSynchronizationAsync(DateTime utcTime, BacnetDevice? device = null) =>

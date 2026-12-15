@@ -141,7 +141,8 @@ public sealed class NotificationClassDistributionService
                     destAddress,
                     payload,
                     invokeId,
-                    BacnetConfirmedServiceChoice.ConfirmedEventNotification);
+                    BacnetConfirmedServiceChoice.ConfirmedEventNotification,
+                    npduPriority);
             }
             else
             {
@@ -165,7 +166,7 @@ public sealed class NotificationClassDistributionService
                     continue;
                 }
 
-                await sender.SendAsync(destAddress, payload);
+                await sender.SendAsync(destAddress, payload, new BacnetSendOptions { Priority = npduPriority });
                 delivered = true;
             }
 
@@ -297,7 +298,8 @@ public sealed class NotificationClassDistributionService
                     destAddress,
                     payload,
                     invokeId,
-                    BacnetConfirmedServiceChoice.ConfirmedEventNotification);
+                    BacnetConfirmedServiceChoice.ConfirmedEventNotification,
+                    npduPriority);
             }
             else
             {
@@ -315,7 +317,7 @@ public sealed class NotificationClassDistributionService
                 if (payload == null)
                     continue;
 
-                await sender.SendAsync(destAddress, payload);
+                await sender.SendAsync(destAddress, payload, new BacnetSendOptions { Priority = npduPriority });
                 delivered = true;
             }
 
@@ -419,7 +421,7 @@ public sealed class NotificationClassDistributionService
             fromState: null,
             eventValues: context.EventValues);
 
-        return BacnetMessageBuilder.BuildConfirmedEventNotificationPayload(invokeId, request, npduPriority);
+        return BacnetMessageBuilder.BuildConfirmedEventNotificationPayload(invokeId, request);
     }
 
     private static byte[]? BuildUnconfirmedPayload(
@@ -448,6 +450,6 @@ public sealed class NotificationClassDistributionService
             fromState: null,
             eventValues: context.EventValues);
 
-        return BacnetMessageBuilder.BuildUnconfirmedEventNotificationPayload(request, npduPriority);
+        return BacnetMessageBuilder.BuildUnconfirmedEventNotificationPayload(request);
     }
 }

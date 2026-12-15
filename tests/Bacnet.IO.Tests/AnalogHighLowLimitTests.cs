@@ -106,7 +106,7 @@ public class AnalogHighLowLimitTests
 
         Assert.NotEmpty(sender.Messages);
         Assert.Equal(recipientAddress, sender.Messages[0].Destination);
-        Assert.True(BacnetNpduCodec.TryDecode(sender.Messages[0].Payload, out _, out int npduConsumed));
+        int npduConsumed = 0;
         var reader = new BacnetReader(sender.Messages[0].Payload.AsSpan(npduConsumed + 2));
         Assert.True(EventNotificationCodec.TryDecodeUnconfirmed(ref reader, out var notification));
         Assert.NotNull(notification);
@@ -182,7 +182,7 @@ public class AnalogHighLowLimitTests
     {
         public System.Collections.Generic.List<SentMessage> Messages { get; } = new();
 
-        public Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+        public Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
         {
             Messages.Add(new SentMessage(destination, payload.ToArray()));
             return Task.CompletedTask;

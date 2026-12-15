@@ -55,7 +55,7 @@ public class DeviceAddressBindingTests
         Assert.NotNull(payload);
 
         // Skip NPDU
-        Assert.True(BacnetNpduCodec.TryDecode(payload, out _, out int npduConsumed));
+        int npduConsumed = 0;
         var apdu = new ReadOnlyMemory<byte>(payload).Slice(npduConsumed);
 
         Assert.True(BacnetMessageBuilder.TryDecodeIAm(apdu, out var iAmReq));
@@ -83,7 +83,7 @@ public class DeviceAddressBindingTests
         var payload = BacnetMessageBuilder.BuildIAmPayload(remoteDeviceId, 1476, BacnetSegmentation.NoSegmentation, 999);
         Assert.NotNull(payload);
 
-        Assert.True(BacnetNpduCodec.TryDecode(payload, out _, out int npduConsumed));
+        int npduConsumed = 0;
         var apdu = new ReadOnlyMemory<byte>(payload).Slice(npduConsumed);
 
         var remoteAddr = new BacnetAddress(0, new byte[] { 10, 0, 0, 10, 0xBA, 0xC0 });

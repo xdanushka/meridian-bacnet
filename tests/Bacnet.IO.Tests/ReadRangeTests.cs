@@ -187,7 +187,7 @@ public class ReadRangeTests
         await _handler.HandleIncomingMessageAsync(_capture, remoteAddr, BacnetPduType.ConfirmedRequest, apdu);
 
         Assert.NotNull(_capture.LastPayload);
-        var pduType = (BacnetPduType)(_capture.LastPayload![2] >> 4);
+        var pduType = (BacnetPduType)(_capture.LastPayload![0] >> 4);
         Assert.Equal(BacnetPduType.ComplexAck, pduType);
 
         return DecodeReadRangeAckBody(_capture.LastPayload);
@@ -195,7 +195,7 @@ public class ReadRangeTests
 
     private static BacnetConfirmedServiceAck.ReadRange? DecodeReadRangeAckBody(byte[] payload)
     {
-        var reader = new BacnetReader(payload.AsSpan(5));
+        var reader = new BacnetReader(payload.AsSpan(3));
         ReadRangeAck.TryDecode(ref reader, out var ack);
         return ack;
     }
@@ -256,7 +256,7 @@ public class ReadRangeTests
 
         public void Reset() => LastPayload = null;
 
-        public Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+        public Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
         {
             LastPayload = payload.ToArray();
             return Task.CompletedTask;
@@ -279,10 +279,10 @@ public class ReadRangeTests
 
         public void Bind(ClientTransactionHandler txHandler) => _txHandler = txHandler;
 
-        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
         {
-            if (_txHandler == null ||
-                !BacnetNpduCodec.TryDecode(payload.Span, out _, out int npduConsumed))
+            int npduConsumed = 0;
+            if (_txHandler == null)
             {
                 return;
             }
@@ -292,8 +292,8 @@ public class ReadRangeTests
             _capture.Reset();
             await _handler.HandleIncomingMessageAsync(_capture, _remote, pduType, apdu);
 
-            if (_capture.LastPayload == null ||
-                !BacnetNpduCodec.TryDecode(_capture.LastPayload.AsSpan(), out _, out int ackNpduConsumed))
+            int ackNpduConsumed = 0;
+            if (_capture.LastPayload == null)
             {
                 return;
             }

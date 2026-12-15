@@ -116,7 +116,7 @@ public class EventEnrollmentTests
         Assert.NotNull(mockSender.LastSentPayload);
         Assert.Equal(BacnetPduType.ComplexAck, mockSender.LastSentPduType);
 
-        var ackReader = new BacnetReader(mockSender.LastSentPayload.AsSpan(5));
+        var ackReader = new BacnetReader(mockSender.LastSentPayload.AsSpan(3));
         Assert.True(ReadPropertyMultipleAck.TryDecode(ref ackReader, out var ack));
         Assert.NotNull(ack);
 
@@ -201,7 +201,7 @@ public class EventEnrollmentTests
         Assert.NotNull(mockSender.LastSentPayload);
         Assert.Equal(BacnetPduType.ComplexAck, mockSender.LastSentPduType);
 
-        var ackReader = new BacnetReader(mockSender.LastSentPayload.AsSpan(5));
+        var ackReader = new BacnetReader(mockSender.LastSentPayload.AsSpan(3));
         Assert.True(ReadPropertyMultipleAck.TryDecode(ref ackReader, out var ack));
         Assert.NotNull(ack);
 
@@ -236,11 +236,11 @@ public class EventEnrollmentTests
         public byte[]? LastSentPayload { get; private set; }
         public BacnetPduType LastSentPduType { get; private set; }
 
-        public Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+        public Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
         {
             LastSentPayload = payload.ToArray();
-            if (LastSentPayload.Length > 2)
-                LastSentPduType = (BacnetPduType)(LastSentPayload[2] >> 4);
+            if (LastSentPayload.Length > 0)
+                LastSentPduType = (BacnetPduType)(LastSentPayload[0] >> 4);
             return Task.CompletedTask;
         }
     }

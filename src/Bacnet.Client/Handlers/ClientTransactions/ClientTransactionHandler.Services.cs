@@ -100,7 +100,7 @@ public partial class ClientTransactionHandler
                 throw new BacnetProtocolException($"Failed to encode {choice} request");
             }
 
-            await _sender.SendAsync(resolvedAddress, payload).ConfigureAwait(false);
+            await _sender.SendAsync(resolvedAddress, payload, SendOptions(device)).ConfigureAwait(false);
             using var cts = new CancellationTokenSource(GetTransactionTimeoutMs());
             using var registration = cts.Token.Register(() => tcs.TrySetCanceled());
             return await tcs.Task.ConfigureAwait(false);

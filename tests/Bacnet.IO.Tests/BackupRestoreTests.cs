@@ -262,7 +262,7 @@ public class BackupRestoreTests
 
     private static BacnetErrorCode GetErrorCode(byte[] payload)
     {
-        Assert.True(BacnetNpduCodec.TryDecode(payload.AsSpan(), out _, out int npduLen));
+        int npduLen = 0;
         var apdu = payload.AsSpan(npduLen);
         Assert.True(BacnetApduCodec.TryDecodeErrorPdu(apdu, out _, out _, out int consumed));
         var reader = new BacnetReader(apdu.Slice(consumed));

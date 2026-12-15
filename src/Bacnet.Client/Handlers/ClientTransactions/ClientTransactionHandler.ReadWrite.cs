@@ -32,7 +32,7 @@ public partial class ClientTransactionHandler
             var payload = BuildConfirmedPayload(device, BacnetConfirmedServiceChoice.SubscribeCov, invokeId,
                 (ref BacnetWriter writer) => SubscribeCovCodec.TryEncode(ref writer, request));
             if (payload.Length == 0) throw new InvalidOperationException("Cannot encode SubscribeCOV.");
-            await _sender.SendAsync(address, payload);
+            await _sender.SendAsync(address, payload, SendOptions(device));
             await tcs.Task.WaitAsync(TimeSpan.FromMilliseconds(GetTransactionTimeoutMs()));
             return true;
         }
@@ -61,7 +61,7 @@ public partial class ClientTransactionHandler
             return false;
         }
 
-        await _sender.SendAsync(resolvedAddress, payload);
+        await _sender.SendAsync(resolvedAddress, payload, SendOptions(device));
 
         try
         {
@@ -98,7 +98,7 @@ public partial class ClientTransactionHandler
             return false;
         }
 
-        await _sender.SendAsync(resolvedAddress, payload);
+        await _sender.SendAsync(resolvedAddress, payload, SendOptions(device));
 
         try
         {
@@ -140,7 +140,7 @@ public partial class ClientTransactionHandler
             return false;
         }
 
-        await _sender.SendAsync(resolvedAddress, payload);
+        await _sender.SendAsync(resolvedAddress, payload, SendOptions(device));
 
         try
         {
@@ -182,7 +182,7 @@ public partial class ClientTransactionHandler
             return false;
         }
 
-        await _sender.SendAsync(resolvedAddress, payload);
+        await _sender.SendAsync(resolvedAddress, payload, SendOptions(device));
 
         try
         {
@@ -218,7 +218,7 @@ public partial class ClientTransactionHandler
             return null;
         }
 
-        await _sender.SendAsync(resolvedAddress, payload);
+        await _sender.SendAsync(resolvedAddress, payload, SendOptions(device));
 
         try
         {
@@ -256,7 +256,7 @@ public partial class ClientTransactionHandler
             return null;
         }
 
-        await _sender.SendAsync(resolvedAddress, payload);
+        await _sender.SendAsync(resolvedAddress, payload, SendOptions(device));
 
         try
         {

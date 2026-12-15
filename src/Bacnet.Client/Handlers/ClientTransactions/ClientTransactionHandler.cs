@@ -192,12 +192,9 @@ public partial class ClientTransactionHandler : IBacnetServiceHandler
     private void SendSegmentAck(BacnetAddress destination, byte invokeId, byte seqNum, byte actualWindowSize)
     {
         Span<byte> buffer = stackalloc byte[16];
-        if (BacnetNpduCodec.TryEncode(buffer, new BacnetNpdu(false, false, 0), out int npduLen))
-        {
-            var writer = new BacnetWriter(buffer.Slice(npduLen));
-            if (BacnetApduCodec.TryEncodeSegmentAck(ref writer, false, false, invokeId, seqNum, actualWindowSize))
-                _ = _sender.SendAsync(destination, buffer.Slice(0, npduLen + writer.WrittenBytes).ToArray());
-        }
+        var writer = new BacnetWriter(buffer);
+        if (BacnetApduCodec.TryEncodeSegmentAck(ref writer, false, false, invokeId, seqNum, actualWindowSize))
+            _ = _sender.SendAsync(destination, buffer.Slice(0, writer.WrittenBytes).ToArray());
     }
 
     private static BacnetObjectId? DecodeCreateObjectAck(byte[] response)
@@ -235,18 +232,15 @@ public partial class ClientTransactionHandler : IBacnetServiceHandler
     private byte[] BuildConfirmedPayload(BacnetDevice device, BacnetConfirmedServiceChoice choice, byte invokeId, ServiceEncoder encoder)
     {
         Span<byte> buffer = stackalloc byte[1500];
-        BacnetAddress? destinationRoute = device.GatewayEndpoint != null ? device.Address : null;
-        var npdu = new BacnetNpdu(false, true, 0, destinationRoute);
-
-        if (BacnetNpduCodec.TryEncode(buffer, npdu, out int npduLen))
-        {
-            var writer = new BacnetWriter(buffer.Slice(npduLen));
-            if (BacnetApduCodec.TryEncodeConfirmedRequest(ref writer, false, false, _config.SegmentationSupported,
-                _config.MaxSegmentsChoice, _config.MaxApduChoice, invokeId) && writer.TryWriteByte((byte)choice) && encoder(ref writer))
-                return buffer.Slice(0, npduLen + writer.WrittenBytes).ToArray();
-        }
+        var writer = new BacnetWriter(buffer);
+        if (BacnetApduCodec.TryEncodeConfirmedRequest(ref writer, false, false, _config.SegmentationSupported,
+            _config.MaxSegmentsChoice, _config.MaxApduChoice, invokeId) && writer.TryWriteByte((byte)choice) && encoder(ref writer))
+            return buffer.Slice(0, writer.WrittenBytes).ToArray();
         return Array.Empty<byte>();
     }
+
+    /// <summary>Send options for a request to <paramref name="device"/> (its port, when known).</summary>
+    private static BacnetSendOptions SendOptions(BacnetDevice? device) => new() { Port = device?.Port };
 
     private class TransactionState
     {
