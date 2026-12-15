@@ -41,7 +41,9 @@ jobs:
 
       - run: dotnet build --configuration Release --no-restore
 
-      - run: dotnet test --configuration Release --no-build --logger "trx" --results-directory TestResults
+      # -m:1 runs one test host at a time. The MS/TP and SC tests run in real time
+      # (wire timing, WebSockets) and miss deadlines when 12 hosts share a small runner.
+      - run: dotnet test --configuration Release --no-build -m:1 --logger "trx" --results-directory TestResults
 
       - name: Upload test results
         if: always()

@@ -34,7 +34,10 @@ jobs:
             8.0.x
             10.0.x
 
-      - run: dotnet test --configuration Release
+      - run: dotnet build --configuration Release
+
+      # One test host at a time; see ci.yml.
+      - run: dotnet test --configuration Release --no-build -m:1
 
   pack:
     name: Pack
