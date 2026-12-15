@@ -29,6 +29,32 @@ public class BacnetDevice
     /// </summary>
     public string? Port { get; init; }
 
+    /// <summary>When the device was last heard from (I-Am) or added.</summary>
+    public DateTimeOffset LastSeen { get; set; }
+    /// <summary>Protocol_Services_Supported, once read with <see cref="ClientTransactionHandler.ReadDeviceCapabilitiesAsync"/>.</summary>
+    public BacnetBitString? ServicesSupported { get; set; }
+    /// <summary>
+    /// True when the device supports a confirmed service, by Protocol_Services_Supported. Null when
+    /// the services have not been read.
+    /// </summary>
+    public bool? Supports(BacnetConfirmedServiceChoice service) =>
+        ServicesSupported is { } bits ? ServiceBit(service) is var bit && bit < bits.BitCount && bits[bit] : null;
+    /// <summary>
+    /// BACnetServicesSupported bit for a confirmed service (Clause 21): the same number up to 25,
+    /// then the bits added in later revisions.
+    /// </summary>
+    private static int ServiceBit(BacnetConfirmedServiceChoice service) => (int)service switch
+    {
+        26 => 35, // readRange
+        27 => 37, // lifeSafetyOperation
+        28 => 38, // subscribeCOVProperty
+        29 => 39, // getEventInformation
+        30 => 41, // subscribeCOVPropertyMultiple
+        31 => 42, // confirmedCOVNotificationMultiple
+        32 => 44, // confirmedAuditNotification
+        33 => 45, // auditLogQuery
+        var other => other
+    };
     public ushort VendorId { get; set; }
     public BacnetSegmentation Segmentation { get; set; }
     public ushort MaxApdu { get; set; }

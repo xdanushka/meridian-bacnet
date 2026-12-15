@@ -71,17 +71,43 @@ public partial class ClientTransactionHandler
         await _sender.SendAsync(ResolveAddress(device), payload, SendOptions(device), cancellationToken);
     }
 
+    /// <summary>
+    /// Who-Has (Clause 16.9). <paramref name="destination"/> null broadcasts on the local network;
+    /// use a remote network broadcast (network N, no MAC), 65535 for global, or a device address.
+    /// </summary>
     public async Task WhoHasAsync(
         BacnetUnconfirmedServiceRequest.WhoHas.ObjectChoice objectChoice,
         BacnetUnconfirmedServiceRequest.WhoHas.Limits? deviceInstanceRangeLimits = null,
+        BacnetAddress? destination = null,
+        BacnetSendOptions options = default,
         CancellationToken cancellationToken = default)
     {
         var payload = BacnetMessageBuilder.BuildWhoHasPayload(
-            new BacnetUnconfirmedServiceRequest.WhoHas(objectChoice, deviceInstanceRangeLimits));
-        if (payload == null || payload.Length == 0)
-            return;
+            new BacnetUnconfirmedServiceRequest.WhoHas(objectChoice, deviceInstanceRangeLimits))
+            ?? throw new ArgumentException("Who-Has could not be encoded.");
+        await _sender.SendAsync(destination ?? BacnetAddress.CreateBroadcast(), payload, options, cancellationToken).ConfigureAwait(false);
+    }
 
-        await _sender.SendAsync(BacnetAddress.CreateBroadcast(), payload, default, cancellationToken);
+    /// <summary>
+    /// Who-Is (Clause 16.10), optionally for a range of device instances. <paramref name="destination"/>
+    /// null broadcasts on the local network; use a remote network broadcast (network N, no MAC),
+    /// 65535 for a global broadcast, or one device's address. The answers (I-Am) go to a
+    /// <see cref="BacnetDeviceRegistry"/> registered on the same node.
+    /// </summary>
+    public async Task WhoIsAsync(
+        uint? lowLimit = null,
+        uint? highLimit = null,
+        BacnetAddress? destination = null,
+        BacnetSendOptions options = default,
+        CancellationToken cancellationToken = default)
+    {
+        if (lowLimit.HasValue != highLimit.HasValue || lowLimit > highLimit || highLimit > BacnetDeviceRegistry.WildcardDeviceInstance)
+        {
+            throw new ArgumentException("Give both device instance limits, in order, between 0 and 4194303.");
+        }
+        var payload = BacnetMessageBuilder.BuildWhoIsPayload(lowLimit, highLimit)
+            ?? throw new ArgumentException("Who-Is could not be encoded.");
+        await _sender.SendAsync(destination ?? BacnetAddress.CreateBroadcast(), payload, options, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task TimeSynchronizationAsync(BacnetDateTime time, BacnetDevice? device = null,
