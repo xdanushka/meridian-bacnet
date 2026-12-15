@@ -16,7 +16,7 @@
 
   <ItemGroup>
     <!-- Serial ports on Windows, Linux and macOS (native helper included for each platform). -->
-    <PackageReference Include="System.IO.Ports" Version="11.0.0" />
+    <PackageReference Include="System.IO.Ports" Version="11.0.1" />
     <!-- Part of the shared framework on .NET 11; needed as a package on earlier targets. -->
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.3" />
   </ItemGroup>
