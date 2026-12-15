@@ -50,7 +50,7 @@ public sealed class RoutedRig : IAsyncDisposable
     {
         var database = new BacnetObjectDatabase(new BacnetObjectFactory());
         var deviceId = new BacnetObjectId(BacnetObjectType.Device, instance);
-        database.AddOrUpdateObject(new DeviceObject(deviceId, database, Array.Empty<IDeviceServiceCapability>()));
+        database.AddOrUpdateObject(deviceId, $"Device {instance}");
         database.AddOrUpdateObject(new BacnetObjectId(BacnetObjectType.AnalogOutput, 1), "AO-1");
         var handler = new DeviceDatabaseHandler(NullLogger.Instance, database, deviceId);
         IBacnetSender? sender = null;
