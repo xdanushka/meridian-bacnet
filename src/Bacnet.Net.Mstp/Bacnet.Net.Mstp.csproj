@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Target frameworks and shared package metadata come from Directory.Build.props. -->
+  <PropertyGroup>
+    <!-- Needed by the source-generated winmm P/Invoke (Windows timer resolution). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Public API is documented where it is not obvious; skip CS1591/CS1573 for the rest. -->
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+
+    <Description>BACnet MS/TP (ASHRAE 135 Clause 9) data link for .NET: master and slave nodes, COBS extended frames, RS-485 serial ports on Windows, Linux and macOS, an in-process virtual bus, and pcap capture for Wireshark. Implements IBacnetDataLink.</Description>
+    <PackageTags>$(PackageTags);mstp;ms-tp;rs485;serial;wireshark</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Bacnet.Core\Bacnet.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Serial ports on Windows, Linux and macOS (native helper included for each platform). -->
+    <PackageReference Include="System.IO.Ports" Version="11.0.0" />
+    <!-- Part of the shared framework on .NET 11; needed as a package on earlier targets. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bacnet.Net.Mstp.Tests" />
+  </ItemGroup>
+</Project>

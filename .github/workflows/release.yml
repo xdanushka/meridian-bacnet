@@ -1,0 +1,113 @@
+name: Release
+
+# Publishes all packages to nuget.org when a version tag is pushed:
+#   git tag v0.2.0 && git push origin v0.2.0
+# Tags with a suffix (v0.2.0-preview.1) publish pre-release packages.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - run: dotnet test --configuration Release
+
+  pack:
+    name: Pack
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - run: dotnet pack --configuration Release --output artifacts
+
+      - name: Check package version matches the tag
+        run: |
+          expected="${GITHUB_REF_NAME#v}"
+          for pkg in artifacts/*.nupkg; do
+            case "$pkg" in
+              *".${expected}.nupkg") ;;
+              *) echo "::error::$pkg does not match tag version $expected"; exit 1 ;;
+            esac
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: artifacts/*
+
+  publish:
+    name: Publish to nuget.org
+    needs: pack
+    runs-on: ubuntu-latest
+    # The nuget.org Trusted Publishing policy can be limited to this environment.
+    # Add required reviewers to it in GitHub settings if you want a manual approval step.
+    environment: release
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # request the OIDC token for nuget.org Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: artifacts
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # Exchange the GitHub OIDC token for a nuget.org API key that is valid for one hour.
+      - name: NuGet login (Trusted Publishing)
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      # Symbol packages (.snupkg) next to each .nupkg are pushed automatically.
+      - name: Push packages
+        run: >
+          dotnet nuget push "artifacts/*.nupkg"
+          --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags="--generate-notes --verify-tag"
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags="$flags --prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" $flags

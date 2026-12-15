@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bacnet.Core/Bacnet.Core.csproj" />
+    <Project Path="src/Bacnet.IO/Bacnet.IO.csproj" />
+    <Project Path="src/Bacnet.Client/Bacnet.Client.csproj" />
+    <Project Path="src/Bacnet.Net.IP/Bacnet.Net.IP.csproj" />
+    <Project Path="src/Bacnet.Net.Mstp/Bacnet.Net.Mstp.csproj" />
+    <Project Path="src/Bacnet.Net.SC/Bacnet.Net.SC.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bacnet.Core.Tests/Bacnet.Core.Tests.csproj" />
+    <Project Path="tests/Bacnet.IO.Tests/Bacnet.IO.Tests.csproj" />
+    <Project Path="tests/Bacnet.Net.Mstp.Tests/Bacnet.Net.Mstp.Tests.csproj" />
+    <Project Path="tests/Bacnet.Net.SC.Tests/Bacnet.Net.SC.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="global.json" />
+    <File Path="README.md" />
+    <File Path=".github/workflows/ci.yml" />
+    <File Path=".github/workflows/release.yml" />
+  </Folder>
+</Solution>

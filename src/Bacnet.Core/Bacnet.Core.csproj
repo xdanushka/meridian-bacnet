@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Target frameworks and shared package metadata come from Directory.Build.props. -->
+  <PropertyGroup>
+    <Description>BACnet (ASHRAE 135-2020) core model for .NET: object identifiers, addresses, primitive and constructed data types, enumerations, APDU types and confirmed/unconfirmed service models. No I/O and no dependencies.</Description>
+    <PackageTags>$(PackageTags);bacnet-types;asn1</PackageTags>
+  </PropertyGroup>
+</Project>

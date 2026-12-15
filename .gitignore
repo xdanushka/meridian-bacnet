@@ -1,0 +1,23 @@
+# Build output
+**/bin/
+**/obj/
+artifacts/
+TestResults/
+*.nupkg
+*.snupkg
+
+# IDE and OS
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.DotSettings.user
+.DS_Store
+Thumbs.db
+
+# Never commit keys or certificates
+*.pfx
+*.p12
+*.pem
+*.key

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Target frameworks and shared package metadata come from Directory.Build.props. -->
+  <PropertyGroup>
+    <Description>BACnet Secure Connect (ASHRAE 135 Annex AB) data link for .NET: TLS WebSocket transport, BVLC-SC message codec, hub connector with failover, and an embeddable hub function. Implements IBacnetDataLink.</Description>
+    <PackageTags>$(PackageTags);bacnet-sc;secure-connect;websocket;tls;annex-ab</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Bacnet.Core\Bacnet.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Part of the shared framework on .NET 11; needed as a package on earlier targets. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.3" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <!-- Provides X509CertificateLoader, which is built in from .NET 9. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="9.0.0" />
+  </ItemGroup>
+</Project>

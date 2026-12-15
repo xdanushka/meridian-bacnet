@@ -1,0 +1,57 @@
+<Project>
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>15.0</LangVersion>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!-- Projects under src/ are published; projects under tests/ are not. -->
+    <IsBacnetLibrary Condition="$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)src'))">true</IsBacnetLibrary>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!--
+    NuGet package metadata shared by every library under src/.
+    Each library sets Description and extra PackageTags in its own .csproj.
+    "Bacnet.Core" and "BACnet" are taken on nuget.org, hence the "Meridian." prefix.
+  -->
+  <PropertyGroup Condition="'$(IsBacnetLibrary)' == 'true'">
+    <IsPackable>true</IsPackable>
+    <PackageId>Meridian.$(MSBuildProjectName)</PackageId>
+
+    <Authors>Danushka Chathuranga</Authors>
+    <Company>Meridian</Company>
+    <Product>Meridian BACnet</Product>
+    <Copyright>Copyright © Danushka Chathuranga</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <PackageProjectUrl>https://github.com/xdanushka/meridian-bacnet</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/xdanushka/meridian-bacnet.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>bacnet;ashrae-135;building-automation;bms;hvac;iot</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReleaseNotes>https://github.com/xdanushka/meridian-bacnet/releases</PackageReleaseNotes>
+
+    <!-- Symbols and Source Link so consumers can step into the library code. -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <!--
+      Versions come from git tags (MinVer): tag v1.2.3 builds 1.2.3, tag v1.3.0-preview.1 builds a pre-release.
+      Commits after a tag build e.g. 1.2.4-preview.0.5, so untagged builds are never stable versions.
+    -->
+    <MinVerTagPrefix>v</MinVerTagPrefix>
+    <MinVerDefaultPreReleaseIdentifiers>preview.0</MinVerDefaultPreReleaseIdentifiers>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(IsBacnetLibrary)' == 'true'">
+    <PackageReference Include="MinVer" Version="8.0.0" PrivateAssets="all" />
+    <None Include="$(MSBuildProjectDirectory)\README.md" Pack="true" PackagePath="\" />
+    <None Include="$(MSBuildThisFileDirectory)assets\icon.png" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Target frameworks and shared package metadata come from Directory.Build.props. -->
+  <PropertyGroup>
+    <Description>BACnet/IP (ASHRAE 135 Annex J) data link for .NET: UDP transport with BVLC encoding, local broadcast, and receipt of BBMD-forwarded NPDUs. Implements IBacnetDataLink.</Description>
+    <PackageTags>$(PackageTags);bacnet-ip;udp;bvlc;annex-j</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Bacnet.Core\Bacnet.Core.csproj" />
+    <ProjectReference Include="..\Bacnet.IO\Bacnet.IO.csproj" />
+  </ItemGroup>
+</Project>

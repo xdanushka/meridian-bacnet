@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Target frameworks and shared package metadata come from Directory.Build.props. -->
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <Description>BACnet (ASHRAE 135-2020) client and device stack for .NET: confirmed and unconfirmed client transactions with segmentation, plus a local device object database (trend logs, schedules, calendars, alarms and events, COV, notification classes) that answers incoming requests. Transport-agnostic via IBacnetDataLink.</Description>
+    <PackageTags>$(PackageTags);client;server;device;cov;trend-log;schedule</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Bacnet.Core\Bacnet.Core.csproj" />
+    <ProjectReference Include="..\Bacnet.IO\Bacnet.IO.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Part of the shared framework on .NET 11; needed as a package on earlier targets. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.3" />
+  </ItemGroup>
+</Project>
