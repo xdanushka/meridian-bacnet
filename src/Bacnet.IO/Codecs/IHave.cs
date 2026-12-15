@@ -18,7 +18,7 @@ public static class IHave
 
     /// <summary>
     /// Decodes I-Have. Also accepts the context-tagged form written by Meridian 0.1 devices, so
-    /// older simulators can still be found.
+    /// older devices can still be found.
     /// </summary>
     public static bool TryDecode(ref BacnetReader reader, out BacnetUnconfirmedServiceRequest.IHave? request)
     {

@@ -87,7 +87,7 @@ public class ScheduleObject : BacnetObjectBase, IPeriodicRuntimeParticipant
             }
             catch (Exception)
             {
-                // Suppress evaluation exceptions to prevent crashing the simulator
+                // Suppress evaluation exceptions so the runtime loop keeps running
             }
         }
     }

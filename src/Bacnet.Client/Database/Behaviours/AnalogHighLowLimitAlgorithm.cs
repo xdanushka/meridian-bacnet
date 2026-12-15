@@ -10,7 +10,7 @@ namespace Bacnet.Client.Database.Behaviours;
 /// for Analog Input, Analog Output, and Analog Value objects (ASHRAE 135-2020 §13.3.2).
 ///
 /// Time delays are tracked using a deadline timestamp instead of per-object timers.
-/// The SimulationEngine calls Tick() every second to check if a pending transition
+/// The ObjectRuntimeScheduler calls Tick() every second to check if a pending transition
 /// has exceeded its required delay and should be committed.
 ///
 /// State machine:
@@ -70,7 +70,7 @@ public class AnalogHighLowLimitAlgorithm
             or BacnetPropertyIdentifier.EventAlgorithmInhibit;
 
     /// <summary>
-    /// Called by the SimulationEngine tick loop once per second.
+    /// Called by the ObjectRuntimeScheduler once per second.
     /// Checks if a pending transition has exceeded its required delay.
     /// </summary>
     public void Tick()

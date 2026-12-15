@@ -8,7 +8,7 @@ namespace Bacnet.Client.Database;
 public interface ITickable
 {
     /// <summary>
-    /// Called once per SimulationEngine tick (every second).
+    /// Called once per ObjectRuntimeScheduler tick (every second).
     /// Evaluates whether any pending TimeDelay has expired and commits transitions.
     /// </summary>
     void Tick();

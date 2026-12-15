@@ -37,7 +37,7 @@ public class CalendarObject : BacnetObjectBase
             return presVal?.GetValue().RawValue is bool b && b;
         }
 
-        // Get simulated device datetime
+        // The device's local date and time
         var devObj = _database.GetAllObjects().OfType<DeviceObject>().FirstOrDefault();
         DateTime dt = devObj != null ? devObj.GetCurrentDeviceDateTime() : DateTime.Now;
 
