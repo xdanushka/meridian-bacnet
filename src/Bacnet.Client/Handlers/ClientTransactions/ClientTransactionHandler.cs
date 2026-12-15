@@ -98,31 +98,31 @@ public partial class ClientTransactionHandler : IBacnetServiceHandler
     {
         switch (pduType)
         {
+            // Claim a reply only when it belongs to one of this client's requests, so several
+            // clients (and a local device's own client) can share a node.
             case BacnetPduType.SimpleAck:
-                HandleSimpleAck(source, apdu.Span);
-                return Task.FromResult(true);
+                return Task.FromResult(HandleSimpleAck(source, apdu.Span));
             case BacnetPduType.ComplexAck:
-                HandleComplexAck(source, apdu.Span);
-                return Task.FromResult(true);
+                return Task.FromResult(HandleComplexAck(source, apdu.Span));
             case BacnetPduType.Error or BacnetPduType.Abort or BacnetPduType.Reject:
-                HandleTransactionError(source, apdu.Span);
-                return Task.FromResult(true);
+                return Task.FromResult(HandleTransactionError(source, apdu.Span));
             default:
                 return Task.FromResult(false);
         }
     }
-    private void HandleSimpleAck(BacnetAddress source, ReadOnlySpan<byte> apdu)
+    private bool HandleSimpleAck(BacnetAddress source, ReadOnlySpan<byte> apdu)
     {
-        if (!BacnetApduCodec.TryDecodeSimpleAckHeader(apdu, out byte invokeId, out _, out _)) return;
-        if (_activeTransactions.TryGetValue((source.ToString(), invokeId), out var state))
-            state.Tcs.TrySetResult(BacnetResponse<byte[]>.Ok(Array.Empty<byte>()));
+        if (!BacnetApduCodec.TryDecodeSimpleAckHeader(apdu, out byte invokeId, out _, out _)) return false;
+        if (!_activeTransactions.TryGetValue((source.ToString(), invokeId), out var state)) return false;
+        state.Tcs.TrySetResult(BacnetResponse<byte[]>.Ok(Array.Empty<byte>()));
+        return true;
     }
-    private void HandleTransactionError(BacnetAddress source, ReadOnlySpan<byte> apdu)
+    private bool HandleTransactionError(BacnetAddress source, ReadOnlySpan<byte> apdu)
     {
-        if (apdu.Length < 2) return;
+        if (apdu.Length < 2) return false;
         var type = (BacnetPduType)(apdu[0] >> 4);
         byte invokeId = apdu[1];
-        if (!_activeTransactions.TryGetValue((source.ToString(), invokeId), out var state)) return;
+        if (!_activeTransactions.TryGetValue((source.ToString(), invokeId), out var state)) return false;
         switch (type)
         {
             case BacnetPduType.Error:
@@ -135,32 +135,33 @@ public partial class ClientTransactionHandler : IBacnetServiceHandler
                             ? $"{choice} Error: {error.ErrorClass} - {error.ErrorCode} (first failed element {element.FirstFailedElementNumber})"
                             : $"{choice} Error: {error.ErrorClass} - {error.ErrorCode}";
                         state.Tcs.TrySetResult(new BacnetResponse<byte[]> { Status = BacnetResponseStatus.Error, Error = error, Message = message });
-                        return;
+                        return true;
                     }
                 }
                 state.Tcs.TrySetResult(BacnetResponse<byte[]>.Failed(BacnetResponseStatus.Error, "The device answered with an Error that could not be decoded."));
-                return;
+                return true;
             case BacnetPduType.Reject:
                 BacnetApduCodec.TryDecodeRejectPdu(apdu, out _, out var rejectReason);
                 state.Tcs.TrySetResult(new BacnetResponse<byte[]> { Status = BacnetResponseStatus.Reject, RejectReason = rejectReason, Message = $"Rejected: {(BacnetRejectReason)rejectReason}" });
-                return;
+                return true;
             case BacnetPduType.Abort:
                 BacnetApduCodec.TryDecodeAbortPdu(apdu, out _, out var abortReason);
                 state.Tcs.TrySetResult(new BacnetResponse<byte[]> { Status = BacnetResponseStatus.Abort, AbortReason = abortReason, Message = $"Aborted: reason {abortReason}" });
-                return;
+                return true;
         }
+        return true;
     }
-    private void HandleComplexAck(BacnetAddress source, ReadOnlySpan<byte> apdu)
+    private bool HandleComplexAck(BacnetAddress source, ReadOnlySpan<byte> apdu)
     {
-        if (!BacnetApduCodec.TryDecodeComplexAckHeader(apdu, out byte invokeId, out byte? seqNum, out byte? proposedWindow, out _, out int headerLen)) return;
-        if (!_activeTransactions.TryGetValue((source.ToString(), invokeId), out var state)) return;
+        if (!BacnetApduCodec.TryDecodeComplexAckHeader(apdu, out byte invokeId, out byte? seqNum, out byte? proposedWindow, out _, out int headerLen)) return false;
+        if (!_activeTransactions.TryGetValue((source.ToString(), invokeId), out var state)) return false;
         var payload = apdu.Slice(headerLen);
         bool isSegmented = (apdu[0] & 0x08) != 0;
         bool moreFollows = (apdu[0] & 0x04) != 0;
         if (!isSegmented)
         {
             state.Tcs.TrySetResult(BacnetResponse<byte[]>.Ok(payload.ToArray()));
-            return;
+            return true;
         }
         byte actualWindowSize = _windowStrategy.CalculateActualWindowSize(proposedWindow ?? 1, _config.GetMaxSegments());
         var outcome = state.AcceptSegment(seqNum ?? 0, payload, actualWindowSize, moreFollows);
@@ -171,18 +172,19 @@ public partial class ClientTransactionHandler : IBacnetServiceHandler
                 // Clause 5.4.5.4: a duplicate or out-of-order segment is answered with a negative
                 // Segment-ACK for the last segment received in order, so the server resends from there.
                 SendSegmentAck(source, invokeId, state.LastSequence, actualWindowSize, negative: true);
-                return;
+                return true;
             case SegmentOutcome.WindowFull:
                 SendSegmentAck(source, invokeId, state.LastSequence, actualWindowSize, negative: false);
-                return;
+                return true;
             case SegmentOutcome.Complete:
                 SendSegmentAck(source, invokeId, state.LastSequence, actualWindowSize, negative: false);
                 state.Tcs.TrySetResult(BacnetResponse<byte[]>.Ok(state.GetFullPayload()));
-                return;
+                return true;
             case SegmentOutcome.TooMany:
                 state.Tcs.TrySetResult(new BacnetResponse<byte[]> { Status = BacnetResponseStatus.Abort, AbortReason = 7, Message = "Aborted: the response has more segments than the client accepts." });
-                return;
+                return true;
         }
+        return true;
     }
     private void SendSegmentAck(BacnetAddress destination, byte invokeId, byte seqNum, byte actualWindowSize, bool negative)
     {
@@ -210,7 +212,7 @@ public partial class ClientTransactionHandler : IBacnetServiceHandler
         }
         var address = ResolveAddress(device);
         var addressKey = address.ToString();
-        var state = new TransactionState();
+        var state = new TransactionState { Address = address };
         if (!TryReserveInvokeId(device, addressKey, state, out var invokeId))
         {
             return BacnetResponse<byte[]>.Failed(BacnetResponseStatus.TooManyRequests, $"{choice}: 256 requests are already open to {address}");
@@ -251,6 +253,22 @@ public partial class ClientTransactionHandler : IBacnetServiceHandler
         {
             _activeTransactions.TryRemove(key, out _);
         }
+    }
+    /// <summary>
+    /// Ends every open request to devices on <paramref name="network"/> with <paramref name="status"/>
+    /// (S9: a router rejected the network or is busy, so waiting for the timeout is pointless).
+    /// </summary>
+    public int FailTransactionsToNetwork(ushort network, BacnetResponseStatus status, string message)
+    {
+        var failed = 0;
+        foreach (var state in _activeTransactions.Values)
+        {
+            if (state.Address.NetworkNumber == network && state.Tcs.TrySetResult(BacnetResponse<byte[]>.Failed(status, message)))
+            {
+                failed++;
+            }
+        }
+        return failed;
     }
     /// <summary>M11: an invoke ID that has no open request to this address.</summary>
     private bool TryReserveInvokeId(BacnetDevice device, string address, TransactionState state, out byte invokeId)
@@ -299,6 +317,7 @@ public partial class ClientTransactionHandler : IBacnetServiceHandler
         private int _expected;
         private int _inWindow;
         public TaskCompletionSource<BacnetResponse<byte[]>> Tcs { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public BacnetAddress Address { get; init; }
         public byte LastSequence { get; private set; }
         /// <summary>
         /// S11: accepts segments strictly in order. Sequence numbers wrap at 256; anything other

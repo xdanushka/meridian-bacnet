@@ -44,6 +44,31 @@ public class BacnetNode : IBacnetSender, IAsyncDisposable, IDisposable
         Network = network;
         _ownsNetwork = ownsNetwork;
         Network.ApduReceived += OnApduReceived;
+        Network.NetworkRejected += OnNetworkRejected;
+        Network.RouterBusy += OnRouterBusy;
+    }
+
+    private void OnNetworkRejected(object? sender, BacnetNetworkRejectedEventArgs e)
+    {
+        foreach (var client in Snapshot().OfType<ClientTransactionHandler>())
+        {
+            client.FailTransactionsToNetwork(e.Network, BacnetResponseStatus.NoRoute, $"Router {e.Router} rejected the message to network {e.Network}: {e.Reason}");
+        }
+    }
+
+    private void OnRouterBusy(object? sender, BacnetRouterBusyEventArgs e)
+    {
+        if (!e.Busy)
+        {
+            return;
+        }
+        foreach (var client in Snapshot().OfType<ClientTransactionHandler>())
+        {
+            foreach (var network in e.Networks)
+            {
+                client.FailTransactionsToNetwork(network, BacnetResponseStatus.RouterBusy, $"Router {e.Router} to network {network} is busy");
+            }
+        }
     }
 
     /// <summary>The network layer the node sends and receives through.</summary>
@@ -252,6 +277,8 @@ public class BacnetNode : IBacnetSender, IAsyncDisposable, IDisposable
     public async ValueTask DisposeAsync()
     {
         Network.ApduReceived -= OnApduReceived;
+        Network.NetworkRejected -= OnNetworkRejected;
+        Network.RouterBusy -= OnRouterBusy;
         if (_ownsNetwork)
         {
             await Network.DisposeAsync().ConfigureAwait(false);
@@ -263,6 +290,8 @@ public class BacnetNode : IBacnetSender, IAsyncDisposable, IDisposable
     public void Dispose()
     {
         Network.ApduReceived -= OnApduReceived;
+        Network.NetworkRejected -= OnNetworkRejected;
+        Network.RouterBusy -= OnRouterBusy;
         if (_ownsNetwork)
         {
             Network.Dispose();

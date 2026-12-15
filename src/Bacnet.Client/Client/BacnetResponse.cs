@@ -18,6 +18,8 @@ public enum BacnetResponseStatus
     Abort,
     /// <summary>No router to the device's network is known or answered.</summary>
     NoRoute,
+    /// <summary>The router to the device's network reported that it is busy (Router-Busy-To-Network).</summary>
+    RouterBusy,
     /// <summary>The caller cancelled the request.</summary>
     Cancelled,
     /// <summary>All 256 invoke IDs for the device have a request open.</summary>

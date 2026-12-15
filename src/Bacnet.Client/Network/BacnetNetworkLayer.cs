@@ -57,6 +57,9 @@ public sealed class BacnetNetworkLayer : IAsyncDisposable, IDisposable
     /// <summary>A router rejected a message to a network; its learned or announced route is removed.</summary>
     public event EventHandler<BacnetNetworkRejectedEventArgs>? NetworkRejected;
 
+    /// <summary>A router reported that it is busy, or available again.</summary>
+    public event EventHandler<BacnetRouterBusyEventArgs>? RouterBusy;
+
     /// <summary>The data links, in the order they were added.</summary>
     public IReadOnlyList<IBacnetDataLink> Ports => _ports.Select(p => p.Link).ToArray();
 
@@ -423,6 +426,16 @@ public sealed class BacnetNetworkLayer : IAsyncDisposable, IDisposable
                     _logger.LogWarning("Router {Router} on {Port} rejected a message to network {Network}: {Reason}", linkSource, port.Name, network, reason);
                     NetworkRejected?.Invoke(this, new BacnetNetworkRejectedEventArgs(network, reason, port.Name, linkSource));
                 }
+                break;
+            case BacnetNetworkMessageType.RouterBusyToNetwork:
+            case BacnetNetworkMessageType.RouterAvailableToNetwork:
+                var busy = (BacnetNetworkMessageType)type == BacnetNetworkMessageType.RouterBusyToNetwork;
+                var concerned = ReadNetworks(span);
+                if (concerned.Count == 0)
+                {
+                    concerned = _routes.Values.Where(r => r.Port == port.Name && r.Router == linkSource).Select(r => r.Network).ToList();
+                }
+                RouterBusy?.Invoke(this, new BacnetRouterBusyEventArgs(concerned, busy, port.Name, linkSource));
                 break;
         }
         NetworkMessageReceived?.Invoke(this, new BacnetNetworkMessageReceivedEventArgs(port.Name, linkSource, npdu.Source, type, npdu.VendorId, data));

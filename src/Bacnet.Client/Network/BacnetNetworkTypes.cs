@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using Bacnet.Core;
 using Bacnet.Core.Apdu;
@@ -163,6 +164,28 @@ public sealed class BacnetNetworkRejectedEventArgs : EventArgs
     /// <summary>The port the reject arrived on.</summary>
     public string Port { get; }
     /// <summary>The router that sent it.</summary>
+    public BacnetAddress Router { get; }
+}
+
+/// <summary>A router said it is busy (Router-Busy-To-Network) or available again (Router-Available-To-Network).</summary>
+public sealed class BacnetRouterBusyEventArgs : EventArgs
+{
+    /// <summary>Creates the event arguments.</summary>
+    public BacnetRouterBusyEventArgs(IReadOnlyList<ushort> networks, bool busy, string port, BacnetAddress router)
+    {
+        Networks = networks;
+        Busy = busy;
+        Port = port;
+        Router = router;
+    }
+
+    /// <summary>The networks concerned; empty means every network the router serves.</summary>
+    public IReadOnlyList<ushort> Networks { get; }
+    /// <summary>True for busy, false for available again.</summary>
+    public bool Busy { get; }
+    /// <summary>The port the message arrived on.</summary>
+    public string Port { get; }
+    /// <summary>The router.</summary>
     public BacnetAddress Router { get; }
 }
 
