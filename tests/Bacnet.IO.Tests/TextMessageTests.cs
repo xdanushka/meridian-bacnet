@@ -183,12 +183,12 @@ public class TextMessageTests
         loopback.Client = client;
 
         var device = new BacnetDevice(100, serverAddress);
-        Assert.True(await client.ConfirmedTextMessageAsync(
+        Assert.True((await client.ConfirmedTextMessageAsync(
             device,
             SourceDevice,
             "from client",
             BacnetMessagePriority.Normal,
-            BacnetConfirmedServiceRequest.ConfirmedTextMessage.MessageClassChoice.FromCharacter("ops")));
+            BacnetConfirmedServiceRequest.ConfirmedTextMessage.MessageClassChoice.FromCharacter("ops"))).IsOk);
 
         var last = LastReceived(database, deviceId);
         Assert.NotNull(last);

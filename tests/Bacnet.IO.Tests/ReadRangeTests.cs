@@ -168,9 +168,9 @@ public class ReadRangeTests
 
         var device = new BacnetDevice(100, remoteAddr);
 
-        var ack = await txHandler.ReadRangeAsync(
+        var ack = (await txHandler.ReadRangeAsync(
             device,
-            BacnetConfirmedServiceRequest.ReadRange.CreateAllRecords(tl.ObjectId, BacnetPropertyIdentifier.LogBuffer));
+            BacnetConfirmedServiceRequest.ReadRange.CreateAllRecords(tl.ObjectId, BacnetPropertyIdentifier.LogBuffer))).Value;
 
         Assert.NotNull(ack);
         Assert.Equal(2u, ack!.ItemCount);

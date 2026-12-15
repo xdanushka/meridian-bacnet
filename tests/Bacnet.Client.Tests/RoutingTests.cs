@@ -51,6 +51,7 @@ public sealed class RoutedRig : IAsyncDisposable
         var database = new BacnetObjectDatabase(new BacnetObjectFactory());
         var deviceId = new BacnetObjectId(BacnetObjectType.Device, instance);
         database.AddOrUpdateObject(new DeviceObject(deviceId, database, Array.Empty<IDeviceServiceCapability>()));
+        database.AddOrUpdateObject(new BacnetObjectId(BacnetObjectType.AnalogOutput, 1), "AO-1");
         var handler = new DeviceDatabaseHandler(NullLogger.Instance, database, deviceId);
         IBacnetSender? sender = null;
         sender = Hosted.AddStation([mac], d => handler.HandleIncomingMessageAsync(sender!, d.Source, d.PduType, d.Apdu));
@@ -98,12 +99,10 @@ public class RoutingTests
         }
     }
 
-    private static BacnetObjectId ReadObjectIdentifier(byte[]? ack)
+    private static BacnetObjectId ReadObjectIdentifier(BacnetResponse<BacnetValue> response)
     {
-        Assert.NotNull(ack);
-        var reader = new BacnetReader(ack);
-        Assert.True(ReadPropertyAck.TryDecode(ref reader, out var decoded));
-        return (BacnetObjectId)decoded!.PropertyValue.RawValue!;
+        Assert.True(response.IsOk, response.ToString());
+        return (BacnetObjectId)response.Value.RawValue!;
     }
 
     private static BacnetDevice Routed(uint instance, byte mac) => new(instance, new BacnetAddress(RoutedRig.RemoteNetwork, [mac]));

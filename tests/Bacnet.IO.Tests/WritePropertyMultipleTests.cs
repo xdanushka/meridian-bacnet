@@ -169,7 +169,7 @@ public class WritePropertyMultipleTests
         loopback.Client = client;
 
         var device = new BacnetDevice(100, serverAddress);
-        Assert.True(await client.WritePropertyMultipleAsync(device, new[]
+        Assert.True((await client.WritePropertyMultipleAsync(device, new[]
         {
             new WriteAccessSpecification(objectId, new[]
             {
@@ -180,7 +180,7 @@ public class WritePropertyMultipleTests
                     new BacnetPropertyReference(BacnetPropertyIdentifier.Description),
                     BacnetValue.FromString("Client WPM"))
             })
-        }));
+        })).IsOk);
 
         Assert.Equal("From Client", database.GetObject(objectId)!.GetPropertyValue(BacnetPropertyIdentifier.ObjectName)!.Value.RawValue);
         Assert.Equal("Client WPM", database.GetObject(objectId)!.GetPropertyValue(BacnetPropertyIdentifier.Description)!.Value.RawValue);

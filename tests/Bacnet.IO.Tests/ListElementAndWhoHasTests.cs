@@ -245,11 +245,11 @@ public class ListElementAndWhoHasTests
         loopback.Client = client;
 
         var device = new BacnetDevice(100, serverAddress);
-        Assert.True(await client.AddListElementAsync(
+        Assert.True((await client.AddListElementAsync(
             device,
             calendarId,
             BacnetPropertyIdentifier.DateList,
-            new[] { new BacnetValue(BacnetApplicationTags.ContextSpecificEncoded, entry) }));
+            new[] { new BacnetValue(BacnetApplicationTags.ContextSpecificEncoded, entry) })).IsOk);
 
         var list = (BacnetCalendarEntry[])database.GetObject(calendarId)!.GetPropertyValue(BacnetPropertyIdentifier.DateList)!.Value.RawValue!;
         Assert.Contains(entry, list);

@@ -289,7 +289,7 @@ public class CreateDeleteObjectTests
         loopback.Client = client;
 
         var device = new BacnetDevice(100, serverAddress);
-        var created = await client.CreateObjectAsync(
+        var created = (await client.CreateObjectAsync(
             device,
             BacnetConfirmedServiceRequest.CreateObject.ObjectSpecifier.FromIdentifier(
                 new BacnetObjectId(BacnetObjectType.AnalogInput, 42)),
@@ -298,12 +298,12 @@ public class CreateDeleteObjectTests
                 new BacnetPropertyValue(
                     new BacnetPropertyReference(BacnetPropertyIdentifier.ObjectName),
                     BacnetValue.FromString("Created By Client"))
-            });
+            })).GetValueOrThrow();
 
         Assert.Equal(new BacnetObjectId(BacnetObjectType.AnalogInput, 42), created);
         Assert.NotNull(database.GetObject(created));
 
-        Assert.True(await client.DeleteObjectAsync(device, created));
+        Assert.True((await client.DeleteObjectAsync(device, created)).IsOk);
         Assert.Null(database.GetObject(created));
     }
 

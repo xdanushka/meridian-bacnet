@@ -113,13 +113,21 @@ public sealed class ScheduleTargetWriter : IScheduleTargetWriter
                 ? (BacnetPriority)priority
                 : null;
 
-            await _transactionHandler.WritePropertyAsync(
+            var response = await _transactionHandler.WritePropertyAsync(
                 remoteDevice,
                 target.ObjectIdentifier,
                 target.PropertyIdentifier,
                 value,
                 target.PropertyArrayIndex,
                 bacnetPriority).ConfigureAwait(false);
+            if (!response.IsOk)
+            {
+                _logger.LogWarning(
+                    "Schedule failed to write remote target {Target} from device {Device}: {Reason}",
+                    target,
+                    _localDeviceId,
+                    response);
+            }
         }
         catch (Exception ex)
         {

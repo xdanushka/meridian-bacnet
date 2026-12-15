@@ -225,19 +225,19 @@ public class DeviceCommunicationControlTests
         loopback.Client = client;
 
         var device = new BacnetDevice(100, serverAddress);
-        Assert.True(await client.DeviceCommunicationControlAsync(
+        Assert.True((await client.DeviceCommunicationControlAsync(
             device,
             BacnetEnableDisableChoice.Disable,
-            password: DeviceCommunicationControlBehaviour.RequiredPassword));
+            password: DeviceCommunicationControlBehaviour.RequiredPassword)).IsOk);
 
         Assert.Equal(
             BacnetEnableDisableChoice.Disable,
             ((DeviceObject)database.GetObject(deviceId)!).GetCapability<DeviceCommunicationControlBehaviour>()!.State);
 
-        Assert.True(await client.DeviceCommunicationControlAsync(
+        Assert.True((await client.DeviceCommunicationControlAsync(
             device,
             BacnetEnableDisableChoice.Enable,
-            password: DeviceCommunicationControlBehaviour.RequiredPassword));
+            password: DeviceCommunicationControlBehaviour.RequiredPassword)).IsOk);
         Assert.Equal(
             BacnetEnableDisableChoice.Enable,
             ((DeviceObject)database.GetObject(deviceId)!).GetCapability<DeviceCommunicationControlBehaviour>()!.State);
