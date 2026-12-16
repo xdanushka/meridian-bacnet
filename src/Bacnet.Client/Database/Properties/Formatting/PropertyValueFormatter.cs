@@ -18,6 +18,20 @@ public interface IPropertyValueFormatter
 public class PropertyValueFormatter
 {
     public static readonly PropertyValueFormatter Instance = new();
+    /// <summary>
+    /// Formats a value read from a remote device (no local property object). Engineering units are
+    /// shown by name.
+    /// </summary>
+    public FormattedValueResult FormatRemote(BacnetPropertyIdentifier propertyId, BacnetValue value)
+    {
+        object? display = value.RawValue;
+        if (propertyId == BacnetPropertyIdentifier.Units && value.RawValue is uint unit)
+        {
+            // The enum has gaps, so look the name up by value.
+            display = Enum.GetName(typeof(BacnetEngineeringUnits), unit) ?? $"Unknown unit ({unit})";
+        }
+        return Format(new RemoteValueProperty(propertyId, value.Tag, value), display);
+    }
 
     private readonly Dictionary<BacnetPropertyIdentifier, IPropertyValueFormatter> _propertyFormatters = new();
     private readonly Dictionary<BacnetApplicationTags, IPropertyValueFormatter> _tagFormatters = new();

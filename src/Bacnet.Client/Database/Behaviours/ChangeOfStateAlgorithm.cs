@@ -12,7 +12,7 @@ namespace Bacnet.Client.Database.Behaviours;
 /// Binary  → uses AlarmValueProperty  (single BacnetBinaryPV that means "in alarm")
 /// Multi-State → uses AlarmValuesProperty (list of uint state numbers that mean "in alarm")
 ///
-/// The Tick() method is called by SimulationEngine to handle TimeDelay countdowns.
+/// The Tick() method is called by the ObjectRuntimeScheduler to handle TimeDelay countdowns.
 /// </summary>
 public class ChangeOfStateAlgorithm
 {
@@ -49,7 +49,7 @@ public class ChangeOfStateAlgorithm
     }
 
     /// <summary>
-    /// Called by the SimulationEngine tick loop once per second.
+    /// Called by the ObjectRuntimeScheduler once per second.
     /// Commits pending transitions that have exceeded their delay.
     /// </summary>
     public void Tick()

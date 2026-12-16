@@ -80,8 +80,8 @@ public class PrimitiveValueObjectTests
     [MemberData(nameof(CatalogTypes))]
     public void SimulatorSupportedObjectTypes_IncludesCatalog(BacnetObjectType type)
     {
-        Assert.True(SimulatorSupportedObjectTypes.IsSupported(type));
-        Assert.True(SimulatorSupportedObjectTypes.IsDynamicallyCreatable(type));
+        Assert.True(new BacnetObjectFactory().IsSupported(type));
+        Assert.True(new BacnetObjectFactory().CanCreate(type));
     }
 
     private static BacnetObjectBase Create(BacnetObjectType type)

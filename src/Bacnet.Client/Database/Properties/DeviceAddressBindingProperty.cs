@@ -7,7 +7,7 @@ namespace Bacnet.Client.Database.Properties;
 
 /// <summary>
 /// Device_Address_Binding (property 19) — array of BacnetAddressBinding, read‑only from the network.
-/// The property can be modified locally via AddOrUpdate/SetBindings on the simulated device.
+/// The property can be modified locally via AddOrUpdate/SetBindings on this device.
 /// </summary>
 public class DeviceAddressBindingProperty : GenericBacnetProperty<BacnetAddressBinding[]>
 {
@@ -41,7 +41,7 @@ public class DeviceAddressBindingProperty : GenericBacnetProperty<BacnetAddressB
     // ----- Local mutation helpers -------------------------------------------------
 
     /// <summary>
-    /// Adds or updates an address binding locally on the simulated device.
+    /// Adds or updates an address binding locally on this device.
     /// </summary>
     public void AddOrUpdate(BacnetObjectId deviceId, BacnetAddress address)
     {

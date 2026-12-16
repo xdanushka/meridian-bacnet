@@ -169,7 +169,7 @@ public class WritePropertyMultipleTests
         loopback.Client = client;
 
         var device = new BacnetDevice(100, serverAddress);
-        Assert.True(await client.WritePropertyMultipleAsync(device, new[]
+        Assert.True((await client.WritePropertyMultipleAsync(device, new[]
         {
             new WriteAccessSpecification(objectId, new[]
             {
@@ -180,7 +180,7 @@ public class WritePropertyMultipleTests
                     new BacnetPropertyReference(BacnetPropertyIdentifier.Description),
                     BacnetValue.FromString("Client WPM"))
             })
-        }));
+        })).IsOk);
 
         Assert.Equal("From Client", database.GetObject(objectId)!.GetPropertyValue(BacnetPropertyIdentifier.ObjectName)!.Value.RawValue);
         Assert.Equal("Client WPM", database.GetObject(objectId)!.GetPropertyValue(BacnetPropertyIdentifier.Description)!.Value.RawValue);
@@ -248,13 +248,13 @@ public class WritePropertyMultipleTests
     private static BacnetPduType GetPduType(byte[]? payload)
     {
         Assert.NotNull(payload);
-        Assert.True(BacnetNpduCodec.TryDecode(payload.AsSpan(), out _, out int consumed));
+        int consumed = 0;
         return (BacnetPduType)(payload[consumed] >> 4);
     }
 
     private static WritePropertyMultipleError GetWpmError(byte[] payload)
     {
-        Assert.True(BacnetNpduCodec.TryDecode(payload.AsSpan(), out _, out int npduLen));
+        int npduLen = 0;
         var apdu = payload.AsSpan(npduLen);
         Assert.True(BacnetApduCodec.TryDecodeErrorPdu(apdu, out _, out var choice, out int consumed));
         Assert.Equal(BacnetConfirmedServiceChoice.WritePropertyMultiple, choice);
@@ -276,10 +276,9 @@ public class WritePropertyMultipleTests
         public DeviceDatabaseHandler? Server { get; set; }
         public ClientTransactionHandler? Client { get; set; }
 
-        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
         {
-            if (!BacnetNpduCodec.TryDecode(payload.Span, out _, out int consumed))
-                return;
+            int consumed = 0;
 
             var apdu = payload.Slice(consumed);
             if (!BacnetApduCodec.TryDecodeHeader(apdu.Span, out var pduType, out _, out _, out _))

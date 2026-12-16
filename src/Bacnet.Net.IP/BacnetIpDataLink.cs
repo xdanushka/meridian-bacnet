@@ -1,9 +1,10 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
-using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,71 +13,119 @@ using Bacnet.Core;
 namespace Bacnet.Net.IP;
 
 /// <summary>
-/// Implements the core IBacnetDataLink for standard BACnet/IP (BVLC) UDP traffic.
+/// BACnet/IP (Annex J) over UDP: BVLC encoding, local broadcast, Forwarded-NPDU from BBMDs,
+/// foreign device registration with re-registration (S4), BVLC-Result reporting (S7), and
+/// exclusive port binding by default (S5).
 /// </summary>
-public sealed class BacnetIpDataLink : IBacnetDataLink
+public sealed class BacnetIpDataLink : IBacnetDataLink, IAsyncDisposable
 {
+    private readonly BacnetIpDataLinkOptions _options;
     private readonly UdpClient _udpClient;
     private readonly UdpClient? _broadcastUdpClient;
-    private readonly int _port;
     private readonly IPAddress _broadcastAddress;
+    private readonly ConcurrentDictionary<IPEndPoint, ForeignDeviceRegistrationState> _registrations = new();
     private CancellationTokenSource? _listeningCts;
     private List<Task>? _listenerTasks;
+    private int _disposed;
 
-    public string Name => "BACnet/IP";
-
-    public BacnetAddress LocalAddress { get; }
-
-    public bool IsConnected => _listeningCts != null && !_listeningCts.IsCancellationRequested;
-
-    public event EventHandler<BacnetMessageReceivedEventArgs>? MessageReceived;
-
-    /// <summary>
-    /// Initializes a new BACnet/IP Data Link binding to the specified port.
-    /// </summary>
+    /// <summary>Binds <paramref name="address"/>:<paramref name="port"/> exclusively.</summary>
     public BacnetIpDataLink(IPAddress address, int port = 47808)
+        : this(new BacnetIpDataLinkOptions { LocalAddress = address, Port = port })
     {
-        _port = port;
-
-        var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-        socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-        socket.ExclusiveAddressUse = false;
-        socket.Bind(new IPEndPoint(address, port));
-
-        _udpClient = new UdpClient();
-        _udpClient.Client = socket;
-        _udpClient.EnableBroadcast = true;
-
-        _broadcastAddress = GetBroadcastAddress(address);
-        _broadcastUdpClient = TryCreateBroadcastListener(address, port, _broadcastAddress);
-
-        Span<byte> mac = stackalloc byte[6];
-        address.GetAddressBytes().CopyTo(mac);
-        BinaryPrimitives.WriteUInt16BigEndian(mac.Slice(4), (ushort)port);
-        LocalAddress = new BacnetAddress(0, mac);
     }
 
+    /// <summary>Binds the address and port of <paramref name="options"/>.</summary>
+    /// <exception cref="InvalidOperationException">The port is in use by another program (exclusive binding).</exception>
+    public BacnetIpDataLink(BacnetIpDataLinkOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (options.LocalAddress.AddressFamily != AddressFamily.InterNetwork)
+        {
+            throw new ArgumentException("BACnet/IP needs an IPv4 address.", nameof(options));
+        }
+        if (options.Port is < 1 or > 65535)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "The UDP port must be between 1 and 65535.");
+        }
+        _options = options;
+        var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        try
+        {
+            if (options.PortSharing == BacnetIpPortSharing.Shared)
+            {
+                socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                if (OperatingSystem.IsWindows())
+                {
+                    socket.ExclusiveAddressUse = false;
+                }
+            }
+            else if (OperatingSystem.IsWindows())
+            {
+                socket.ExclusiveAddressUse = true;
+            }
+            socket.Bind(new IPEndPoint(options.LocalAddress, options.Port));
+        }
+        catch (SocketException ex) when (ex.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied)
+        {
+            socket.Dispose();
+            throw new InvalidOperationException(
+                $"UDP port {options.Port} on {options.LocalAddress} is already in use by another program. " +
+                "Choose another address or port, or stop the other program (or use PortSharing = Shared).", ex);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+        _udpClient = new UdpClient { Client = socket, EnableBroadcast = true };
+        BoundEndPoint = (IPEndPoint)socket.LocalEndPoint!;
+        _broadcastAddress = BacnetIpInterfaces.GetBroadcastAddress(options.LocalAddress);
+        _broadcastUdpClient = TryCreateBroadcastListener(options.LocalAddress, options.Port, _broadcastAddress);
+        Span<byte> mac = stackalloc byte[6];
+        options.LocalAddress.GetAddressBytes().CopyTo(mac);
+        BinaryPrimitives.WriteUInt16BigEndian(mac.Slice(4), (ushort)BoundEndPoint.Port);
+        LocalAddress = new BacnetAddress(0, mac);
+        foreach (var bbmd in options.ForeignDeviceBbmds)
+        {
+            _registrations[bbmd] = new ForeignDeviceRegistrationState(bbmd, false, null, null);
+        }
+    }
+
+    /// <inheritdoc />
+    public string Name => _options.Name;
+    /// <inheritdoc />
+    public BacnetAddress LocalAddress { get; }
+    /// <summary>The address and port actually bound.</summary>
+    public IPEndPoint BoundEndPoint { get; }
+    /// <summary>The broadcast address used for local broadcasts.</summary>
+    public IPAddress BroadcastAddress => _broadcastAddress;
+    /// <inheritdoc />
+    public bool IsConnected => _listeningCts != null && !_listeningCts.IsCancellationRequested;
+    /// <summary>The foreign device registrations, one per configured BBMD.</summary>
+    public IReadOnlyList<ForeignDeviceRegistrationState> ForeignDeviceRegistrations => _registrations.Values.ToArray();
+    /// <inheritdoc />
+    public event EventHandler<BacnetMessageReceivedEventArgs>? MessageReceived;
+    /// <summary>A BVLC-Result arrived (registration answers and NAKs).</summary>
+    public event EventHandler<BvlcResult>? BvlcResultReceived;
+
     /// <summary>
-    /// On Linux/macOS, binding to a specific interface IP does not receive directed subnet
-    /// broadcasts on that socket. Open an additional listener on the broadcast address (YABE pattern).
+    /// On Linux/macOS, a socket bound to an interface address does not receive directed subnet
+    /// broadcasts; a second socket on the broadcast address does.
     /// </summary>
     private static UdpClient? TryCreateBroadcastListener(IPAddress localAddress, int port, IPAddress broadcastAddress)
     {
-        if (!NeedsExplicitBroadcastListener(localAddress))
+        var needed = (RuntimeInformation.IsOSPlatform(OSPlatform.Linux) || RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+            && !localAddress.Equals(IPAddress.Any);
+        if (!needed)
         {
             return null;
         }
-
         try
         {
             var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
             socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            socket.ExclusiveAddressUse = false;
             socket.Bind(new IPEndPoint(broadcastAddress, port));
-
-            var client = new UdpClient();
-            client.Client = socket;
-            return client;
+            return new UdpClient { Client = socket };
         }
         catch (SocketException)
         {
@@ -84,149 +133,135 @@ public sealed class BacnetIpDataLink : IBacnetDataLink
         }
     }
 
-    private static bool NeedsExplicitBroadcastListener(IPAddress address) =>
-        (RuntimeInformation.IsOSPlatform(OSPlatform.Linux) ||
-         RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) &&
-        !address.Equals(IPAddress.Any) &&
-        address.AddressFamily == AddressFamily.InterNetwork;
-
-    private static IPAddress GetBroadcastAddress(IPAddress address)
-    {
-        if (address.Equals(IPAddress.Any) || address.AddressFamily != AddressFamily.InterNetwork)
-        {
-            return IPAddress.Broadcast;
-        }
-
-        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
-        {
-            if (ni.OperationalStatus != OperationalStatus.Up) continue;
-
-            foreach (var ip in ni.GetIPProperties().UnicastAddresses)
-            {
-                if (ip.Address.Equals(address))
-                {
-                    if (ip.IPv4Mask == null) return IPAddress.Broadcast;
-
-                    byte[] ipBytes = address.GetAddressBytes();
-                    byte[] maskBytes = ip.IPv4Mask.GetAddressBytes();
-
-                    if (ipBytes.Length != maskBytes.Length) return IPAddress.Broadcast;
-
-                    byte[] broadcastBytes = new byte[ipBytes.Length];
-                    for (int i = 0; i < ipBytes.Length; i++)
-                    {
-                        broadcastBytes[i] = (byte)(ipBytes[i] | ~maskBytes[i]);
-                    }
-
-                    return new IPAddress(broadcastBytes);
-                }
-            }
-        }
-
-        return IPAddress.Broadcast;
-    }
-
+    /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken = default)
     {
         if (_listeningCts != null)
         {
             return Task.CompletedTask;
         }
-
         _listeningCts = new CancellationTokenSource();
-        var linkedToken = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _listeningCts.Token).Token;
-
-        var tasks = new List<Task>
-        {
-            Task.Run(() => ReceiveLoopAsync(_udpClient, linkedToken), linkedToken)
-        };
-
+        var token = _listeningCts.Token;
+        var tasks = new List<Task> { Task.Run(() => ReceiveLoopAsync(_udpClient, token), CancellationToken.None) };
         if (_broadcastUdpClient != null)
         {
-            tasks.Add(Task.Run(() => ReceiveLoopAsync(_broadcastUdpClient, linkedToken), linkedToken));
+            tasks.Add(Task.Run(() => ReceiveLoopAsync(_broadcastUdpClient, token), CancellationToken.None));
         }
-
+        if (_registrations.Count > 0)
+        {
+            tasks.Add(Task.Run(() => RegistrationLoopAsync(token), CancellationToken.None));
+        }
         _listenerTasks = tasks;
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc />
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
-        if (_listeningCts == null)
+        var cts = _listeningCts;
+        if (cts == null)
         {
             return;
         }
-
-        var listenerTasks = _listenerTasks;
-        await _listeningCts.CancelAsync().ConfigureAwait(false);
-
+        _listeningCts = null;
+        var tasks = _listenerTasks;
+        _listenerTasks = null;
+        await cts.CancelAsync().ConfigureAwait(false);
         CloseUdpClient(_udpClient);
         if (_broadcastUdpClient != null)
         {
             CloseUdpClient(_broadcastUdpClient);
         }
-
-        if (listenerTasks != null)
+        if (tasks != null)
         {
-            foreach (var task in listenerTasks)
+            try
             {
-                try
-                {
-                    await task.ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                }
-                catch (ObjectDisposedException)
-                {
-                }
-                catch (SocketException)
-                {
-                }
+                await Task.WhenAll(tasks).WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or SocketException)
+            {
             }
         }
-
-        _listeningCts.Dispose();
-        _listeningCts = null;
-        _listenerTasks = null;
+        cts.Dispose();
     }
 
-    private static void CloseUdpClient(UdpClient client)
+    /// <summary>Registers with every configured BBMD now (it also happens at start and at half the TTL).</summary>
+    public async Task RegisterForeignDeviceAsync(CancellationToken cancellationToken = default)
     {
-        try
+        var ttl = (ushort)Math.Clamp(_options.ForeignDeviceTimeToLive.TotalSeconds, 1, ushort.MaxValue);
+        var frame = new byte[BvlcCodec.BvlcHeaderLength + 2];
+        BvlcCodec.TryEncode(frame, BvlcFunction.RegisterForeignDevice, 2);
+        BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(BvlcCodec.BvlcHeaderLength), ttl);
+        foreach (var bbmd in _registrations.Keys)
         {
-            client.Close();
-        }
-        catch (ObjectDisposedException)
-        {
+            await SendFrameAsync(frame, bbmd, cancellationToken).ConfigureAwait(false);
         }
     }
 
+    /// <inheritdoc />
     public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken = default)
     {
-        if (destination.MacLength != 6) throw new ArgumentException("BACnet/IP requires a 6-byte MAC address (IPv4 + Port).");
-
-        byte[] destBytes = destination.GetMacBytes();
-        var ip = new IPAddress(new ReadOnlySpan<byte>(destBytes, 0, 4));
-        var port = BinaryPrimitives.ReadUInt16BigEndian(destBytes.AsSpan(4, 2));
-        var endpoint = new IPEndPoint(ip, port);
-
-        byte[] buffer = new byte[BvlcCodec.BvlcHeaderLength + payload.Length];
-        BvlcCodec.TryEncode(buffer, BvlcFunction.OriginalUnicastNpdu, payload.Length);
-        payload.Span.CopyTo(buffer.AsSpan(BvlcCodec.BvlcHeaderLength));
-
-        await _udpClient.SendAsync(buffer, buffer.Length, endpoint).ConfigureAwait(false);
+        if (destination.MacLength != 6)
+        {
+            throw new ArgumentException("BACnet/IP requires a 6-byte MAC address (IPv4 + port).");
+        }
+        var mac = destination.GetMacBytes();
+        var endpoint = new IPEndPoint(new IPAddress(mac.AsSpan(0, 4)), BinaryPrimitives.ReadUInt16BigEndian(mac.AsSpan(4, 2)));
+        await SendFrameAsync(Frame(BvlcFunction.OriginalUnicastNpdu, payload), endpoint, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// With BBMDs configured (foreign device), the broadcast goes to each BBMD as
+    /// Distribute-Broadcast-To-Network; else it is an Original-Broadcast-NPDU on the local subnet.
+    /// </remarks>
     public async Task BroadcastAsync(ReadOnlyMemory<byte> payload, CancellationToken cancellationToken = default)
     {
-        var endpoint = new IPEndPoint(_broadcastAddress, _port);
+        if (_registrations.Count > 0)
+        {
+            var distribute = Frame(BvlcFunction.DistributeBroadcastToNetwork, payload);
+            foreach (var bbmd in _registrations.Keys)
+            {
+                await SendFrameAsync(distribute, bbmd, cancellationToken).ConfigureAwait(false);
+            }
+            return;
+        }
+        await SendFrameAsync(Frame(BvlcFunction.OriginalBroadcastNpdu, payload), new IPEndPoint(_broadcastAddress, _options.Port), cancellationToken).ConfigureAwait(false);
+    }
 
-        byte[] buffer = new byte[BvlcCodec.BvlcHeaderLength + payload.Length];
-        BvlcCodec.TryEncode(buffer, BvlcFunction.OriginalBroadcastNpdu, payload.Length);
+    private static byte[] Frame(BvlcFunction function, ReadOnlyMemory<byte> payload)
+    {
+        var buffer = new byte[BvlcCodec.BvlcHeaderLength + payload.Length];
+        BvlcCodec.TryEncode(buffer, function, payload.Length);
         payload.Span.CopyTo(buffer.AsSpan(BvlcCodec.BvlcHeaderLength));
+        return buffer;
+    }
 
-        await _udpClient.SendAsync(buffer, buffer.Length, endpoint).ConfigureAwait(false);
+    private async Task SendFrameAsync(byte[] frame, IPEndPoint endpoint, CancellationToken cancellationToken)
+    {
+        await _udpClient.Client.SendToAsync(frame, SocketFlags.None, endpoint, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task RegistrationLoopAsync(CancellationToken token)
+    {
+        var interval = TimeSpan.FromSeconds(Math.Max(1, _options.ForeignDeviceTimeToLive.TotalSeconds / 2));
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                await RegisterForeignDeviceAsync(token).ConfigureAwait(false);
+                await Task.Delay(interval, token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+            {
+                try { await Task.Delay(TimeSpan.FromSeconds(5), token).ConfigureAwait(false); }
+                catch (OperationCanceledException) { break; }
+            }
+        }
     }
 
     private async Task ReceiveLoopAsync(UdpClient udpClient, CancellationToken cancellationToken)
@@ -235,16 +270,16 @@ public sealed class BacnetIpDataLink : IBacnetDataLink
         {
             try
             {
-                UdpReceiveResult result = await udpClient.ReceiveAsync().ConfigureAwait(false);
-
-                if (result.Buffer.Length == 0) continue;
-
-                if (!TryBuildMessage(result, out var sourceAddress, out var payload))
+                var result = await udpClient.ReceiveAsync(cancellationToken).ConfigureAwait(false);
+                if (result.Buffer.Length == 0)
                 {
                     continue;
                 }
-
-                MessageReceived?.Invoke(this, new BacnetMessageReceivedEventArgs(sourceAddress, payload));
+                Process(result);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
             }
             catch (ObjectDisposedException)
             {
@@ -260,46 +295,86 @@ public sealed class BacnetIpDataLink : IBacnetDataLink
         }
     }
 
-    private static bool TryBuildMessage(
-        UdpReceiveResult result,
-        out BacnetAddress sourceAddress,
-        out ReadOnlyMemory<byte> payload)
+    private void Process(UdpReceiveResult result)
     {
-        sourceAddress = default;
-        payload = default;
-
-        if (!BvlcCodec.TryDecode(result.Buffer, out BvlcFunction function, out int payloadLength))
+        if (!BvlcCodec.TryDecode(result.Buffer, out var function, out var payloadLength))
         {
-            return false;
+            return;
         }
-
-        byte[] mac = new byte[6];
-
-        if (function == BvlcFunction.ForwardedNpdu)
+        switch (function)
         {
-            if (result.Buffer.Length < 10) return false;
-
-            Array.Copy(result.Buffer, 4, mac, 0, 6);
-
-            payloadLength -= 6;
-            if (payloadLength < 0) return false;
-            payload = new ReadOnlyMemory<byte>(result.Buffer, 10, payloadLength);
+            case BvlcFunction.BvlcResult when payloadLength >= 2:
+                var code = BinaryPrimitives.ReadUInt16BigEndian(result.Buffer.AsSpan(BvlcCodec.BvlcHeaderLength, 2));
+                var bvlcResult = new BvlcResult(result.RemoteEndPoint, code);
+                if (_registrations.ContainsKey(result.RemoteEndPoint) && (code == 0 || code == 0x0030))
+                {
+                    _registrations[result.RemoteEndPoint] = new ForeignDeviceRegistrationState(
+                        result.RemoteEndPoint, code == 0, bvlcResult, code == 0 ? DateTimeOffset.UtcNow : _registrations[result.RemoteEndPoint].RegisteredAt);
+                }
+                BvlcResultReceived?.Invoke(this, bvlcResult);
+                return;
+            case BvlcFunction.ForwardedNpdu:
+                if (payloadLength < 6)
+                {
+                    return;
+                }
+                Raise(result.Buffer.AsSpan(BvlcCodec.BvlcHeaderLength, 6).ToArray(), new ReadOnlyMemory<byte>(result.Buffer, BvlcCodec.BvlcHeaderLength + 6, payloadLength - 6));
+                return;
+            case BvlcFunction.OriginalUnicastNpdu:
+            case BvlcFunction.OriginalBroadcastNpdu:
+            case BvlcFunction.DistributeBroadcastToNetwork:
+                var mac = new byte[6];
+                result.RemoteEndPoint.Address.GetAddressBytes().CopyTo(mac, 0);
+                BinaryPrimitives.WriteUInt16BigEndian(mac.AsSpan(4, 2), (ushort)result.RemoteEndPoint.Port);
+                Raise(mac, new ReadOnlyMemory<byte>(result.Buffer, BvlcCodec.BvlcHeaderLength, payloadLength));
+                return;
+            default:
+                // BDT and FDT management messages are for BBMDs.
+                return;
         }
-        else
-        {
-            payload = new ReadOnlyMemory<byte>(result.Buffer, BvlcCodec.BvlcHeaderLength, payloadLength);
-
-            result.RemoteEndPoint.Address.GetAddressBytes().CopyTo(mac, 0);
-            BinaryPrimitives.WriteUInt16BigEndian(mac.AsSpan(4, 2), (ushort)result.RemoteEndPoint.Port);
-        }
-
-        sourceAddress = new BacnetAddress(0, mac);
-        return true;
     }
 
+    private void Raise(byte[] mac, ReadOnlyMemory<byte> payload)
+    {
+        if (new BacnetAddress(0, mac) == LocalAddress)
+        {
+            // Our own broadcast, looped back.
+            return;
+        }
+        MessageReceived?.Invoke(this, new BacnetMessageReceivedEventArgs(new BacnetAddress(0, mac), payload, Name));
+    }
+
+    private static void CloseUdpClient(UdpClient client)
+    {
+        try
+        {
+            client.Close();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    /// <summary>Stops listening and closes the sockets.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+        await StopAsync().ConfigureAwait(false);
+        _udpClient.Dispose();
+        _broadcastUdpClient?.Dispose();
+    }
+
+    /// <summary>Closes the sockets without waiting for the receive loops (S8: does not block).</summary>
     public void Dispose()
     {
-        StopAsync().Wait();
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+        _listeningCts?.Cancel();
         _udpClient.Dispose();
         _broadcastUdpClient?.Dispose();
     }

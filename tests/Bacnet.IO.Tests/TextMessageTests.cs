@@ -183,12 +183,12 @@ public class TextMessageTests
         loopback.Client = client;
 
         var device = new BacnetDevice(100, serverAddress);
-        Assert.True(await client.ConfirmedTextMessageAsync(
+        Assert.True((await client.ConfirmedTextMessageAsync(
             device,
             SourceDevice,
             "from client",
             BacnetMessagePriority.Normal,
-            BacnetConfirmedServiceRequest.ConfirmedTextMessage.MessageClassChoice.FromCharacter("ops")));
+            BacnetConfirmedServiceRequest.ConfirmedTextMessage.MessageClassChoice.FromCharacter("ops"))).IsOk);
 
         var last = LastReceived(database, deviceId);
         Assert.NotNull(last);
@@ -303,7 +303,7 @@ public class TextMessageTests
     private static BacnetPduType GetPduType(byte[]? payload)
     {
         Assert.NotNull(payload);
-        Assert.True(BacnetNpduCodec.TryDecode(payload.AsSpan(), out _, out int consumed));
+        int consumed = 0;
         return (BacnetPduType)(payload[consumed] >> 4);
     }
 
@@ -320,10 +320,9 @@ public class TextMessageTests
         public DeviceDatabaseHandler? Server { get; set; }
         public ClientTransactionHandler? Client { get; set; }
 
-        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
         {
-            if (!BacnetNpduCodec.TryDecode(payload.Span, out _, out int consumed))
-                return;
+            int consumed = 0;
 
             var apdu = payload.Slice(consumed);
             if (!BacnetApduCodec.TryDecodeHeader(apdu.Span, out var pduType, out _, out _, out _))

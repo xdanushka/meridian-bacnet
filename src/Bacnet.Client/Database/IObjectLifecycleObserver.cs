@@ -3,7 +3,7 @@ using Bacnet.Core;
 namespace Bacnet.Client.Database;
 
 /// <summary>
-/// Optional hook for host-specific CreateObject/DeleteObject policy (resource caps, simulation cleanup).
+/// Optional hook for host-specific CreateObject/DeleteObject policy (resource caps, cleanup).
 /// </summary>
 public interface IObjectLifecycleObserver
 {

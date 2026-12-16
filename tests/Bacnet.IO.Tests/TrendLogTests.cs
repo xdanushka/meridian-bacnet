@@ -168,7 +168,7 @@ public class TrendLogTests
 
         // Verify RP error response
         Assert.NotNull(mockSender.LastSentPayload);
-        var rpPduType = (BacnetPduType)(mockSender.LastSentPayload[2] >> 4);
+        var rpPduType = (BacnetPduType)(mockSender.LastSentPayload[0] >> 4);
         Assert.Equal(BacnetPduType.Error, rpPduType);
 
         // 4. Verify ReadPropertyMultiple (All) contains LogBuffer with ReadAccessDenied error
@@ -183,7 +183,7 @@ public class TrendLogTests
 
         // Verify RPM ComplexAck response
         Assert.NotNull(mockSender.LastSentPayload);
-        var rpmPduType = (BacnetPduType)(mockSender.LastSentPayload[2] >> 4);
+        var rpmPduType = (BacnetPduType)(mockSender.LastSentPayload[0] >> 4);
         Assert.Equal(BacnetPduType.ComplexAck, rpmPduType);
 
         // Decode the ComplexAck response body
@@ -239,8 +239,8 @@ public class TrendLogTests
 
     private BacnetConfirmedServiceAck.ReadPropertyMultiple DecodeReadPropertyMultipleAckResponse(byte[] payload)
     {
-        // Skip 2 bytes of NPDU header, 1 byte of ComplexAck type (0x30), 1 byte of Invoke ID, and 1 byte of Service Choice (0x0E)
-        var payloadSpan = payload.AsSpan(5);
+        // Skip 1 byte of ComplexAck type (0x30), 1 byte of Invoke ID, and 1 byte of Service Choice (0x0E)
+        var payloadSpan = payload.AsSpan(3);
         var reader = new BacnetReader(payloadSpan);
         Assert.True(Bacnet.IO.Codecs.ReadPropertyMultipleAck.TryDecode(ref reader, out var ackAck));
         Assert.NotNull(ackAck);

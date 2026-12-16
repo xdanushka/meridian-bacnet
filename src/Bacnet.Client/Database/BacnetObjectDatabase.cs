@@ -53,6 +53,8 @@ public class BacnetObjectDatabase
         return deviceId != default;
     }
 
+    /// <summary>The factory that creates this database's objects and says which types are supported.</summary>
+    public IBacnetObjectFactory ObjectFactory => _objectFactory;
     public BacnetObjectDatabase(IBacnetObjectFactory objectFactory)
     {
         _objectFactory = objectFactory;
@@ -153,10 +155,24 @@ public class BacnetObjectDatabase
         }
     }
 
+    /// <summary>
+    /// Finds an object. Device instance 4194303 means "this device" (Clause 15.5.1.1.1), so it
+    /// finds the database's Device object.
+    /// </summary>
     public BacnetObjectBase? GetObject(BacnetObjectId objectId)
     {
-        return _objects.TryGetValue(objectId, out var obj) ? obj : null;
+        if (_objects.TryGetValue(objectId, out var obj))
+        {
+            return obj;
+        }
+        if (objectId.Type == BacnetObjectType.Device && objectId.Instance == WildcardDeviceInstance)
+        {
+            return _objects.Values.FirstOrDefault(o => o.ObjectId.Type == BacnetObjectType.Device);
+        }
+        return null;
     }
+    /// <summary>Device instance 4194303: the device that receives the request.</summary>
+    public const uint WildcardDeviceInstance = 4194303;
 
     public ICollection<BacnetObjectBase> GetAllObjects() => _objects.Values;
 

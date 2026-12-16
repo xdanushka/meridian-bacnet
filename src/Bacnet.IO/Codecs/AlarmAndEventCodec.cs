@@ -106,74 +106,67 @@ public static class AlarmAndEventCodec
         return true;
     }
 
+    /// <summary>
+    /// GetAlarmSummary-ACK (Clause 13.10.1.2): SEQUENCE OF { objectIdentifier, alarmState,
+    /// acknowledgedTransitions }, all application-tagged.
+    /// </summary>
     public static bool TryEncodeGetAlarmSummaryAck(ref BacnetWriter writer, BacnetConfirmedServiceAck.GetAlarmSummary ack)
     {
         foreach (var summary in ack.Summaries.Span)
         {
-            if (!writer.TryWriteOpeningTag(0)) return false;
-            if (!writer.TryWriteContextObjectId(0, summary.ObjectIdentifier)) return false;
-            if (!writer.TryWriteContextEnumerated(1, (uint)summary.AlarmState)) return false;
-            if (!writer.TryWriteContextBitString(2, ToBitString(summary.AcknowledgedTransitions))) return false;
-            if (!writer.TryWriteClosingTag(0)) return false;
+            if (!writer.TryWriteObjectId(summary.ObjectIdentifier)) return false;
+            if (!writer.TryWriteEnumerated((uint)summary.AlarmState)) return false;
+            if (!writer.TryWriteBitString(ToBitString(summary.AcknowledgedTransitions))) return false;
         }
-
         return true;
     }
-
+    /// <summary>
+    /// GetEnrollmentSummary-ACK (Clause 13.11.1.2): SEQUENCE OF { objectIdentifier, eventType,
+    /// eventState, priority, notificationClass OPTIONAL }, all application-tagged.
+    /// </summary>
     public static bool TryEncodeGetEnrollmentSummaryAck(ref BacnetWriter writer, BacnetConfirmedServiceAck.GetEnrollmentSummary ack)
     {
         foreach (var summary in ack.Summaries.Span)
         {
-            if (!writer.TryWriteOpeningTag(0)) return false;
-            if (!writer.TryWriteContextObjectId(0, summary.ObjectIdentifier)) return false;
-            if (!writer.TryWriteContextEnumerated(1, (uint)summary.EventType)) return false;
-            if (!writer.TryWriteContextEnumerated(2, (uint)summary.EventState)) return false;
-            if (!writer.TryWriteContextUnsigned(3, summary.Priority)) return false;
-            if (summary.NotificationClass.HasValue &&
-                !writer.TryWriteContextUnsigned(4, summary.NotificationClass.Value))
-            {
-                return false;
-            }
-            if (!writer.TryWriteClosingTag(0)) return false;
+            if (!writer.TryWriteObjectId(summary.ObjectIdentifier)) return false;
+            if (!writer.TryWriteEnumerated((uint)summary.EventType)) return false;
+            if (!writer.TryWriteEnumerated((uint)summary.EventState)) return false;
+            if (!writer.TryWriteUnsigned(summary.Priority)) return false;
+            if (summary.NotificationClass.HasValue && !writer.TryWriteUnsigned(summary.NotificationClass.Value)) return false;
         }
-
         return true;
     }
-
+    /// <summary>
+    /// GetEventInformation-ACK (Clause 13.12.1.3): listOfEventSummaries [0] SEQUENCE OF
+    /// { [0] object, [1] state, [2] acked transitions, [3] timestamps, [4] notify type,
+    /// [5] event enable, [6] priorities }, then moreEvents [1].
+    /// </summary>
     public static bool TryEncodeGetEventInformationAck(ref BacnetWriter writer, BacnetConfirmedServiceAck.GetEventInformation ack)
     {
+        if (!writer.TryWriteOpeningTag(0)) return false;
         foreach (var summary in ack.ListOfEventSummaries.Span)
         {
-            if (!writer.TryWriteOpeningTag(0)) return false;
             if (!writer.TryWriteContextObjectId(0, summary.ObjectIdentifier)) return false;
             if (!writer.TryWriteContextEnumerated(1, (uint)summary.EventState)) return false;
             if (!writer.TryWriteContextBitString(2, ToBitString(summary.AcknowledgedTransitions))) return false;
-
             if (!writer.TryWriteOpeningTag(3)) return false;
             foreach (var timestamp in summary.EventTimestamps.Span)
             {
                 if (!BacnetTimeStampCodec.TryEncode(ref writer, timestamp)) return false;
             }
             if (!writer.TryWriteClosingTag(3)) return false;
-
             if (!writer.TryWriteContextEnumerated(4, (uint)summary.NotifyType)) return false;
             if (!writer.TryWriteContextBitString(5, ToBitString(summary.EventEnable))) return false;
-
             if (!writer.TryWriteOpeningTag(6)) return false;
             foreach (var priority in summary.EventPriorities.Span)
             {
                 if (!writer.TryWriteUnsigned(priority)) return false;
             }
             if (!writer.TryWriteClosingTag(6)) return false;
-
-            if (!writer.TryWriteClosingTag(0)) return false;
         }
-
-        if (!writer.TryWriteBoolean(ack.MoreEvents)) return false;
-        return true;
-    }
-
-    private static bool TryDecodeRecipientProcess(ref BacnetReader reader, byte contextTag, out BacnetRecipientProcess recipientProcess)
+        if (!writer.TryWriteClosingTag(0)) return false;
+        return writer.TryWriteBooleanContext(1, ack.MoreEvents);
+    }    private static bool TryDecodeRecipientProcess(ref BacnetReader reader, byte contextTag, out BacnetRecipientProcess recipientProcess)
     {
         recipientProcess = default;
         if (!reader.TryReadOpeningTag(contextTag)) return false;

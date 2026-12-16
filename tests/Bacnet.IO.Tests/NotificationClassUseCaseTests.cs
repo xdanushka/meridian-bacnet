@@ -124,8 +124,8 @@ public class NotificationClassUseCaseTests
         var last = messages.LastOrDefault();
         if (last.Payload == null) return null;
 
-        Assert.True(BacnetNpduCodec.TryDecode(last.Payload, out var npdu, out int npduConsumed));
-        last.NpduPriority = npdu.Priority;
+        int npduConsumed = 0;
+        
 
         var reader = new BacnetReader(last.Payload.AsSpan(npduConsumed + 2));
         Assert.True(EventNotificationCodec.TryDecodeUnconfirmed(ref reader, out var notification));
@@ -623,12 +623,11 @@ public class NotificationClassUseCaseTests
 
         public List<SentMessage> Messages { get; } = new();
 
-        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
         {
-            Messages.Add(new SentMessage(destination, payload.ToArray()));
+            Messages.Add(new SentMessage(destination, payload.ToArray()) { NpduPriority = options.Priority });
 
-            if (!BacnetNpduCodec.TryDecode(payload.Span, out _, out int npduConsumed))
-                return;
+            int npduConsumed = 0;
 
             var apdu = payload.Slice(npduConsumed);
             var pduType = (BacnetPduType)(apdu.Span[0] >> 4);
@@ -662,7 +661,7 @@ public class NotificationClassUseCaseTests
         private static byte[] BuildSimpleAckApdu(byte invokeId, BacnetConfirmedServiceChoice serviceChoice)
         {
             var full = BacnetMessageBuilder.BuildWritePropertyAckPayload(invokeId, serviceChoice)!;
-            BacnetNpduCodec.TryDecode(full, out _, out int npduConsumed);
+            int npduConsumed = 0;
             return full.AsSpan(npduConsumed).ToArray();
         }
     }

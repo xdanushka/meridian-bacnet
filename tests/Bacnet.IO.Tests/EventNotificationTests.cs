@@ -252,7 +252,7 @@ public class EventNotificationTests
         await Task.Delay(50);
 
         Assert.NotNull(mockSender.LastSentPayload);
-        Assert.True(BacnetNpduCodec.TryDecode(mockSender.LastSentPayload, out _, out int npduConsumed));
+        int npduConsumed = 0;
         var apduReader = new BacnetReader(mockSender.LastSentPayload.AsSpan(npduConsumed + 2));
         Assert.True(EventNotificationCodec.TryDecodeUnconfirmed(ref apduReader, out var notification));
         Assert.NotNull(notification);
@@ -312,7 +312,7 @@ public class EventNotificationTests
 
     private void VerifyEventNotificationPayload(byte[] payload, BacnetObjectId deviceId, BacnetObjectId aiId, BacnetAddress testAddr)
     {
-        Assert.True(BacnetNpduCodec.TryDecode(payload, out _, out int npduConsumed));
+        int npduConsumed = 0;
         
         // APDU starts at npduConsumed.
         // Verify APDU type is Unconfirmed Request

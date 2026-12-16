@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Net.WebSockets;
 using System.Security.Cryptography.X509Certificates;
 using Bacnet.Core;
@@ -9,7 +10,7 @@ namespace Bacnet.Net.SC;
 /// <summary>
 /// BACnet/SC node data link connecting to a primary hub with optional failover and auto-reconnect.
 /// </summary>
-public sealed class BacnetScDataLink : IBacnetDataLink
+public sealed class BacnetScDataLink : IBacnetDataLink, IAsyncDisposable
 {
     private readonly BacnetScOptions _options;
     private readonly ILogger _logger;
@@ -176,12 +177,20 @@ public sealed class BacnetScDataLink : IBacnetDataLink
         return SendAsync(new BacnetAddress(0, ScVmac.Broadcast.ToArray()), payload, cancellationToken);
     }
 
-    public void Dispose()
+    /// <summary>Stops the link and releases it.</summary>
+    public async ValueTask DisposeAsync()
     {
-        StopAsync().GetAwaiter().GetResult();
+        if (Interlocked.Exchange(ref _disposeState, 1) != 0)
+        {
+            return;
+        }
+        await StopAsync().ConfigureAwait(false);
         _linkCts?.Dispose();
         _webSocket.Dispose();
     }
+    private int _disposeState;
+    /// <summary>Starts stopping the link and returns at once (S8: does not block); use <see cref="DisposeAsync"/> to wait.</summary>
+    public void Dispose() => _ = DisposeAsync().AsTask();
 
     private async Task StopInternalAsync(CancellationToken cancellationToken)
     {

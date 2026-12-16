@@ -1,11 +1,12 @@
 using System.Collections.Concurrent;
-using System.Net;
 using Bacnet.Core;
 
 namespace Bacnet.Client;
 
 /// <summary>
-/// Represents a BACnet device, either local on the IP sub-network or routed via a gateway (e.g., MS/TP).
+/// A remote BACnet device: its final address (network 0 and the data-link MAC when it is on a
+/// directly connected network, or its network number and MAC behind a router) and what it supports.
+/// The network layer finds the router for a remote network; nothing about routing is kept here.
 /// </summary>
 public class BacnetDevice
 {
@@ -23,22 +24,47 @@ public class BacnetDevice
     public BacnetAddress Address { get; }
 
     /// <summary>
-    /// If null, the device is reached via Local Subnet Broadcast or direct IP unicast.
-    /// If set, the device resides behind a router, and network packets must be sent to this IP Endpoint.
+    /// The port (data link name) the device is reached on, when the node has several ports and the
+    /// address alone does not say which. Null lets the network layer choose.
     /// </summary>
-    public IPEndPoint? GatewayEndpoint { get; }
+    public string? Port { get; init; }
 
+    /// <summary>When the device was last heard from (I-Am) or added.</summary>
+    public DateTimeOffset LastSeen { get; set; }
+    /// <summary>Protocol_Services_Supported, once read with <see cref="ClientTransactionHandler.ReadDeviceCapabilitiesAsync"/>.</summary>
+    public BacnetBitString? ServicesSupported { get; set; }
+    /// <summary>
+    /// True when the device supports a confirmed service, by Protocol_Services_Supported. Null when
+    /// the services have not been read.
+    /// </summary>
+    public bool? Supports(BacnetConfirmedServiceChoice service) =>
+        ServicesSupported is { } bits ? ServiceBit(service) is var bit && bit < bits.BitCount && bits[bit] : null;
+    /// <summary>
+    /// BACnetServicesSupported bit for a confirmed service (Clause 21): the same number up to 25,
+    /// then the bits added in later revisions.
+    /// </summary>
+    private static int ServiceBit(BacnetConfirmedServiceChoice service) => (int)service switch
+    {
+        26 => 35, // readRange
+        27 => 37, // lifeSafetyOperation
+        28 => 38, // subscribeCOVProperty
+        29 => 39, // getEventInformation
+        30 => 41, // subscribeCOVPropertyMultiple
+        31 => 42, // confirmedCOVNotificationMultiple
+        32 => 44, // confirmedAuditNotification
+        33 => 45, // auditLogQuery
+        var other => other
+    };
     public ushort VendorId { get; set; }
     public BacnetSegmentation Segmentation { get; set; }
     public ushort MaxApdu { get; set; }
 
     private readonly ConcurrentDictionary<BacnetObjectId, BacnetObject> _objects = new();
 
-    public BacnetDevice(uint instance, BacnetAddress address, IPEndPoint? gatewayEndpoint = null)
+    public BacnetDevice(uint instance, BacnetAddress address)
     {
         Instance = instance;
         Address = address;
-        GatewayEndpoint = gatewayEndpoint;
     }
 
     /// <summary>

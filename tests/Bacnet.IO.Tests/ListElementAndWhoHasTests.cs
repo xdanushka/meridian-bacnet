@@ -245,11 +245,11 @@ public class ListElementAndWhoHasTests
         loopback.Client = client;
 
         var device = new BacnetDevice(100, serverAddress);
-        Assert.True(await client.AddListElementAsync(
+        Assert.True((await client.AddListElementAsync(
             device,
             calendarId,
             BacnetPropertyIdentifier.DateList,
-            new[] { new BacnetValue(BacnetApplicationTags.ContextSpecificEncoded, entry) }));
+            new[] { new BacnetValue(BacnetApplicationTags.ContextSpecificEncoded, entry) })).IsOk);
 
         var list = (BacnetCalendarEntry[])database.GetObject(calendarId)!.GetPropertyValue(BacnetPropertyIdentifier.DateList)!.Value.RawValue!;
         Assert.Contains(entry, list);
@@ -340,13 +340,13 @@ public class ListElementAndWhoHasTests
     private static BacnetPduType GetPduType(byte[]? payload)
     {
         Assert.NotNull(payload);
-        Assert.True(BacnetNpduCodec.TryDecode(payload.AsSpan(), out _, out int consumed));
+        int consumed = 0;
         return (BacnetPduType)(payload[consumed] >> 4);
     }
 
     private static BacnetErrorCode GetErrorCode(byte[] payload)
     {
-        Assert.True(BacnetNpduCodec.TryDecode(payload.AsSpan(), out _, out int npduLen));
+        int npduLen = 0;
         var apdu = payload.AsSpan(npduLen);
         Assert.True(BacnetApduCodec.TryDecodeErrorPdu(apdu, out _, out var service, out int consumed));
         var reader = new BacnetReader(apdu.Slice(consumed));
@@ -357,7 +357,7 @@ public class ListElementAndWhoHasTests
     private static BacnetUnconfirmedServiceRequest.IHave DecodeIHave(byte[]? payload)
     {
         Assert.NotNull(payload);
-        Assert.True(BacnetNpduCodec.TryDecode(payload.AsSpan(), out _, out int npduLen));
+        int npduLen = 0;
         var apdu = payload.AsMemory(npduLen);
         Assert.True(BacnetMessageBuilder.TryDecodeIHave(apdu, out var iHave));
         Assert.NotNull(iHave);
@@ -377,10 +377,9 @@ public class ListElementAndWhoHasTests
         public DeviceDatabaseHandler? Server { get; set; }
         public ClientTransactionHandler? Client { get; set; }
 
-        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
         {
-            if (!BacnetNpduCodec.TryDecode(payload.Span, out _, out int consumed))
-                return;
+            int consumed = 0;
 
             var apdu = payload.Slice(consumed);
             if (!BacnetApduCodec.TryDecodeHeader(apdu.Span, out var pduType, out _, out _, out _))

@@ -1,3 +1,4 @@
+// Test copy of the Meridian.Desktop fault-injection code, used to exercise the library's debug hooks.
 using Bacnet.Core;
 
 namespace Bacnet.Client.Debug;

@@ -212,12 +212,12 @@ public class DeviceDatabaseHandlerInterceptorTests
         public byte[]? LastSentPayload { get; private set; }
         public BacnetPduType LastSentPduType { get; private set; }
 
-        public Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+        public Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
         {
             LastSentPayload = payload.ToArray();
-            if (LastSentPayload.Length > 2)
+            if (LastSentPayload.Length > 0)
             {
-                LastSentPduType = (BacnetPduType)(LastSentPayload[2] >> 4);
+                LastSentPduType = (BacnetPduType)(LastSentPayload[0] >> 4);
             }
             return Task.CompletedTask;
         }

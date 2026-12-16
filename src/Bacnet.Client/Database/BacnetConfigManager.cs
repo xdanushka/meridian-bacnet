@@ -31,6 +31,8 @@ public class BacnetObjectConfig
 
 public static class BacnetConfigManager
 {
+    /// <summary>Where save and load problems are reported. Default: nowhere.</summary>
+    public static Microsoft.Extensions.Logging.ILogger Logger { get; set; } = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
     private static readonly object _fileLock = new();
 
     public static byte[] ExportToBytes(BacnetObjectDatabase database)
@@ -118,7 +120,7 @@ public static class BacnetConfigManager
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error saving configuration to {filePath}: {ex.Message}");
+                Microsoft.Extensions.Logging.LoggerExtensions.LogError(Logger, ex, "Error saving configuration to {FilePath}", filePath);
             }
         }
     }
@@ -365,7 +367,7 @@ public static class BacnetConfigManager
                     continue;
                 }
 
-                if (!SimulatorSupportedObjectTypes.IsSupported(objType))
+                if (!database.ObjectFactory.IsSupported(objType))
                 {
                     continue;
                 }
@@ -419,8 +421,7 @@ public static class BacnetConfigManager
             }
             catch (Exception ex)
             {
-                Console.WriteLine(
-                    $"Warning: skipped property {propId} on {obj.ObjectId}: {ex.Message}");
+                Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, ex, "Skipped property {Property} on {Object}", propId, obj.ObjectId);
             }
         }
     }

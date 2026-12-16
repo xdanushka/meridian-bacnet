@@ -24,16 +24,7 @@ public static class BacnetMessageBuilder
         if (!IAm.TryEncode(ref writer, iAm)) return null;
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] finalBuffer = new byte[1024];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildWhoIsPayload(uint? lowLimit = null, uint? highLimit = null)
@@ -56,18 +47,7 @@ public static class BacnetMessageBuilder
         }
 
         int apduLength = writer.WrittenBytes;
-        var npdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] frame = new byte[64];
-        if (!BacnetNpduCodec.TryEncode(frame, npdu, out int npduLength))
-        {
-            return null;
-        }
-
-        Array.Copy(buffer, 0, frame, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-        var result = new byte[totalLength];
-        Array.Copy(frame, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildWhoHasPayload(BacnetUnconfirmedServiceRequest.WhoHas request)
@@ -82,16 +62,7 @@ public static class BacnetMessageBuilder
             return null;
 
         int apduLength = writer.WrittenBytes;
-        var npdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] frame = new byte[256];
-        if (!BacnetNpduCodec.TryEncode(frame, npdu, out int npduLength))
-            return null;
-
-        Array.Copy(buffer, 0, frame, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-        var result = new byte[totalLength];
-        Array.Copy(frame, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildWhoAmIPayload(BacnetUnconfirmedServiceRequest.WhoAmI request)
@@ -106,16 +77,7 @@ public static class BacnetMessageBuilder
             return null;
 
         int apduLength = writer.WrittenBytes;
-        var npdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] frame = new byte[512];
-        if (!BacnetNpduCodec.TryEncode(frame, npdu, out int npduLength))
-            return null;
-
-        Array.Copy(buffer, 0, frame, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-        var result = new byte[totalLength];
-        Array.Copy(frame, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildYouArePayload(BacnetUnconfirmedServiceRequest.YouAre request)
@@ -130,16 +92,7 @@ public static class BacnetMessageBuilder
             return null;
 
         int apduLength = writer.WrittenBytes;
-        var npdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] frame = new byte[512];
-        if (!BacnetNpduCodec.TryEncode(frame, npdu, out int npduLength))
-            return null;
-
-        Array.Copy(buffer, 0, frame, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-        var result = new byte[totalLength];
-        Array.Copy(frame, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildUnconfirmedTextMessagePayload(BacnetUnconfirmedServiceRequest.UnconfirmedTextMessage request)
@@ -154,16 +107,7 @@ public static class BacnetMessageBuilder
             return null;
 
         int apduLength = writer.WrittenBytes;
-        var npdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] frame = new byte[2048];
-        if (!BacnetNpduCodec.TryEncode(frame, npdu, out int npduLength))
-            return null;
-
-        Array.Copy(buffer, 0, frame, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-        var result = new byte[totalLength];
-        Array.Copy(frame, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildTimeSynchronizationPayload(BacnetDateTime time) =>
@@ -205,16 +149,7 @@ public static class BacnetMessageBuilder
             return null;
 
         int apduLength = writer.WrittenBytes;
-        var npdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] frame = new byte[64];
-        if (!BacnetNpduCodec.TryEncode(frame, npdu, out int npduLength))
-            return null;
-
-        Array.Copy(buffer, 0, frame, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-        var result = new byte[totalLength];
-        Array.Copy(frame, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     private delegate bool TryEncodeUnconfirmedService(ref BacnetWriter writer);
@@ -232,17 +167,7 @@ public static class BacnetMessageBuilder
             return null;
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] finalBuffer = new byte[1024];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength))
-            return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildErrorPayload(byte invokeId, BacnetConfirmedServiceChoice serviceChoice, BacnetErrorClass errorClass, BacnetErrorCode errorCode)
@@ -260,16 +185,7 @@ public static class BacnetMessageBuilder
 
         int apduLength = writer.WrittenBytes;
 
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] finalBuffer = new byte[1024];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildWritePropertyMultipleErrorPayload(
@@ -290,16 +206,7 @@ public static class BacnetMessageBuilder
 
         int apduLength = writer.WrittenBytes;
 
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] finalBuffer = new byte[1024];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     /// <summary>
@@ -325,16 +232,7 @@ public static class BacnetMessageBuilder
 
         int apduLength = writer.WrittenBytes;
 
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] finalBuffer = new byte[1024];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildSegmentPacket(byte invokeId, bool moreFollows, byte seqNum, byte[] chunkData)
@@ -359,19 +257,7 @@ public static class BacnetMessageBuilder
         }
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: moreFollows, priority: 0);
-        byte[] finalBuffer = new byte[2048];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength))
-        {
-            return null;
-        }
-
-        Array.Copy(apduBuffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var payload = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, payload, 0, totalLength);
-        return payload;
+        return apduBuffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildUnsegmentedComplexAck(byte invokeId, BacnetConfirmedServiceChoice serviceChoice, byte[] serviceAckBody)
@@ -383,16 +269,7 @@ public static class BacnetMessageBuilder
         if (!writer.TryWriteBytes(serviceAckBody)) return null;
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] finalBuffer = new byte[2048 + serviceAckBody.Length];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildWritePropertyAckPayload(byte invokeId, BacnetConfirmedServiceChoice serviceChoice)
@@ -403,16 +280,7 @@ public static class BacnetMessageBuilder
         if (!BacnetApduCodec.TryEncodeSimpleAck(ref writer, invokeId, serviceChoice)) return null;
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] finalBuffer = new byte[512];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildReadPropertyAckBody(BacnetConfirmedServiceAck.ReadProperty ack)
@@ -826,16 +694,7 @@ public static class BacnetMessageBuilder
         if (!writer.TryWriteByte((byte)rejectReason)) return null;
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] finalBuffer = new byte[16];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildAtomicReadFileAckPayload(byte invokeId, BacnetConfirmedServiceAck.AtomicReadFile ack)
@@ -847,16 +706,7 @@ public static class BacnetMessageBuilder
         if (!AtomicReadFileCodec.TryEncodeAck(ref writer, ack)) return null;
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] finalBuffer = new byte[65536];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildAtomicWriteFileAckPayload(byte invokeId, BacnetConfirmedServiceAck.AtomicWriteFile ack)
@@ -868,16 +718,7 @@ public static class BacnetMessageBuilder
         if (!AtomicWriteFileCodec.TryEncodeAck(ref writer, ack)) return null;
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] finalBuffer = new byte[1024];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
 
@@ -909,16 +750,7 @@ public static class BacnetMessageBuilder
         if (!BacnetApduCodec.TryEncodeAbort(ref writer, server, invokeId, abortReason)) return null;
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] finalBuffer = new byte[64];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildUnconfirmedCovNotificationPayload(
@@ -934,16 +766,7 @@ public static class BacnetMessageBuilder
         if (!Codecs.CovNotificationCodec.TryEncodeUnconfirmed(ref writer, subscriberProcessId, initiatingDeviceId, monitoredObjectId, timeRemaining, values)) return null;
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: 0);
-        byte[] finalBuffer = new byte[65536];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildConfirmedCovNotificationPayload(
@@ -952,8 +775,7 @@ public static class BacnetMessageBuilder
         BacnetObjectId initiatingDeviceId,
         BacnetObjectId monitoredObjectId,
         uint timeRemaining,
-        BacnetPropertyValue[] values,
-        byte npduPriority = 0)
+        BacnetPropertyValue[] values)
     {
         byte[] buffer = new byte[65536];
         var writer = new BacnetWriter(buffer);
@@ -982,21 +804,11 @@ public static class BacnetMessageBuilder
         }
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: true, priority: npduPriority);
-        byte[] finalBuffer = new byte[65536];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildUnconfirmedEventNotificationPayload(
-        BacnetUnconfirmedServiceRequest.UnconfirmedEventNotification request,
-        byte npduPriority = 0)
+        BacnetUnconfirmedServiceRequest.UnconfirmedEventNotification request)
     {
         byte[] buffer = new byte[65536];
         var writer = new BacnetWriter(buffer);
@@ -1004,22 +816,12 @@ public static class BacnetMessageBuilder
         if (!Codecs.EventNotificationCodec.TryEncodeUnconfirmed(ref writer, request)) return null;
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: false, priority: npduPriority);
-        byte[] finalBuffer = new byte[65536];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 
     public static byte[]? BuildConfirmedEventNotificationPayload(
         byte invokeId,
-        BacnetConfirmedServiceRequest.ConfirmedEventNotification request,
-        byte npduPriority = 0)
+        BacnetConfirmedServiceRequest.ConfirmedEventNotification request)
     {
         byte[] buffer = new byte[65536];
         var writer = new BacnetWriter(buffer);
@@ -1028,16 +830,7 @@ public static class BacnetMessageBuilder
         if (!Codecs.EventNotificationCodec.TryEncodeConfirmed(ref writer, request)) return null;
 
         int apduLength = writer.WrittenBytes;
-        var respNpdu = new BacnetNpdu(isNetworkMessage: false, expectingReply: true, priority: npduPriority);
-        byte[] finalBuffer = new byte[65536];
-        if (!BacnetNpduCodec.TryEncode(finalBuffer, respNpdu, out int npduLength)) return null;
-
-        Array.Copy(buffer, 0, finalBuffer, npduLength, apduLength);
-        int totalLength = npduLength + apduLength;
-
-        var result = new byte[totalLength];
-        Array.Copy(finalBuffer, 0, result, 0, totalLength);
-        return result;
+        return buffer.AsSpan(0, apduLength).ToArray();
     }
 }
 

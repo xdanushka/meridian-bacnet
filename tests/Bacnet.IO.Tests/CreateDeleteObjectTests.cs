@@ -289,7 +289,7 @@ public class CreateDeleteObjectTests
         loopback.Client = client;
 
         var device = new BacnetDevice(100, serverAddress);
-        var created = await client.CreateObjectAsync(
+        var created = (await client.CreateObjectAsync(
             device,
             BacnetConfirmedServiceRequest.CreateObject.ObjectSpecifier.FromIdentifier(
                 new BacnetObjectId(BacnetObjectType.AnalogInput, 42)),
@@ -298,12 +298,12 @@ public class CreateDeleteObjectTests
                 new BacnetPropertyValue(
                     new BacnetPropertyReference(BacnetPropertyIdentifier.ObjectName),
                     BacnetValue.FromString("Created By Client"))
-            });
+            })).GetValueOrThrow();
 
         Assert.Equal(new BacnetObjectId(BacnetObjectType.AnalogInput, 42), created);
         Assert.NotNull(database.GetObject(created));
 
-        Assert.True(await client.DeleteObjectAsync(device, created));
+        Assert.True((await client.DeleteObjectAsync(device, created)).IsOk);
         Assert.Null(database.GetObject(created));
     }
 
@@ -368,13 +368,13 @@ public class CreateDeleteObjectTests
     private static BacnetPduType GetPduType(byte[]? payload)
     {
         Assert.NotNull(payload);
-        Assert.True(BacnetNpduCodec.TryDecode(payload.AsSpan(), out _, out int consumed));
+        int consumed = 0;
         return (BacnetPduType)(payload[consumed] >> 4);
     }
 
     private static BacnetErrorCode GetErrorCode(byte[] payload)
     {
-        Assert.True(BacnetNpduCodec.TryDecode(payload.AsSpan(), out _, out int npduLen));
+        int npduLen = 0;
         var apdu = payload.AsSpan(npduLen);
         Assert.True(BacnetApduCodec.TryDecodeErrorPdu(apdu, out _, out var service, out int consumed));
         var reader = new BacnetReader(apdu.Slice(consumed));
@@ -395,12 +395,9 @@ public class CreateDeleteObjectTests
         public DeviceDatabaseHandler? Server { get; set; }
         public ClientTransactionHandler? Client { get; set; }
 
-        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload)
+        public async Task SendAsync(BacnetAddress destination, ReadOnlyMemory<byte> payload, BacnetSendOptions options = default, CancellationToken cancellationToken = default)
         {
-            if (!BacnetNpduCodec.TryDecode(payload.Span, out _, out int consumed))
-            {
-                return;
-            }
+            int consumed = 0;
 
             var apdu = payload.Slice(consumed);
             if (!BacnetApduCodec.TryDecodeHeader(apdu.Span, out var pduType, out _, out _, out _))

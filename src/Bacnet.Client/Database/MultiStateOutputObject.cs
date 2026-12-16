@@ -35,7 +35,7 @@ public class MultiStateOutputObject : BacnetObjectBase, ITickable
     }
 
     /// <summary>
-    /// Called by the SimulationEngine tick to process pending TimeDelay transitions.
+    /// Called by the ObjectRuntimeScheduler tick to process pending TimeDelay transitions.
     /// </summary>
     public void Tick() => _cosAlgo.Tick();
 

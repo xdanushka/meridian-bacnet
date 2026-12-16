@@ -47,7 +47,7 @@ public class TimeSynchronizationTests
         var payload = BacnetMessageBuilder.BuildTimeSynchronizationPayload(expected);
         Assert.NotNull(payload);
 
-        Assert.True(BacnetNpduCodec.TryDecode(payload.AsSpan(), out _, out int npduLength));
+        int npduLength = 0;
         var apdu = payload.AsMemory(npduLength);
 
         Assert.True(BacnetMessageBuilder.TryDecodeTimeSynchronization(apdu, out var request));
@@ -62,7 +62,7 @@ public class TimeSynchronizationTests
         var payload = BacnetMessageBuilder.BuildUtcTimeSynchronizationPayload(expected);
         Assert.NotNull(payload);
 
-        Assert.True(BacnetNpduCodec.TryDecode(payload.AsSpan(), out _, out int npduLength));
+        int npduLength = 0;
         var apdu = payload.AsMemory(npduLength);
 
         Assert.True(BacnetMessageBuilder.TryDecodeUtcTimeSynchronization(apdu, out var request));
